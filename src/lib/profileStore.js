@@ -454,7 +454,7 @@ export function removeRecord(nameCode) {
   return saveStore(store)
 }
 
-export const recordedCodes = () => Object.keys(loadStore().characters).filter(isVisibleLocalCode)
+export const recordedCodes = (id = getCurrentProfileId()) => Object.keys(readCharacters(id) || {}).filter(isVisibleLocalCode)
 export const countRecords = () => recordedCodes().length
 
 // ---- 对外：整档 JSON 导出 / 导入 ----

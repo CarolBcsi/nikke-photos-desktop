@@ -27,7 +27,7 @@ app.whenReady().then(async()=>{
  let outer;await until(async()=>{outer=web.mainFrame.frames.find(f=>f.url.startsWith('nikke://reroll/equipment-reroll/')&&!f.url.includes('/simulator/'));return !!outer},'outer');
  await until(()=>outer.executeJavaScript("document.documentElement.dataset.calculatorReady==='true'"),'calculator ready');
  const assert=require('node:assert/strict');
- assert.deepEqual(await web.executeJavaScript("[...document.querySelectorAll('.tools-switcher button')].map(b=>b.textContent)"),(await import('../src/lib/nikkeTools.js')).NIKKE_TOOLS.map(tool=>tool.name));
+ assert.deepEqual(await web.executeJavaScript("[...document.querySelectorAll('.tools-switcher [role=tab]')].map(b=>b.textContent)"),(await import('../src/lib/nikkeTools.js')).NIKKE_TOOLS.map(tool=>tool.name));
  assert.equal(await outer.executeJavaScript("!!document.querySelector('.reroll-tabs') || !!document.querySelector('#simulator-frame')"),false);
  await web.executeJavaScript("document.querySelector('#tab-equipment-simulator').click()");
  let inner;await until(async()=>{inner=web.mainFrame.frames.find(f=>f.url.includes('/simulator/index.html'));return !!inner},'inner');const run=s=>inner.executeJavaScript(s);

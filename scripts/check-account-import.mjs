@@ -15,6 +15,7 @@
 import { AFFIX_TIER_VALUES } from '../src/data/affixTiers.js'
 import { findCubeByCubeId } from '../src/lib/cubes.js'
 import { parseAccountExport } from '../src/lib/accountImport.js'
+import { IMPORT_KIND, sniffImport } from '../src/lib/importSniff.js'
 import { sanitizeCharacters } from '../src/lib/profileMigrations.js'
 import { CHARACTERS, findCharacter } from '../src/lib/roster.js'
 
@@ -85,6 +86,36 @@ check('没有 characters', parse({ format: 'nikke-photos-account', version: 1 })
 const UNMATCHED_CODE = '9999'
 check('全部未收录 → 报错而不是产出空档', parse(sample({ characters: [entry({ nameCode: UNMATCHED_CODE })] })).ok === false)
 check('报错信息是字符串数组', parse('x').errors.every((item) => typeof item === 'string'))
+
+console.log('\n== 原始 BlaBlaLink 角色详情 ==')
+const rawDetail = {
+  name_code: Number(favoriteChar.nameCode), lv: 200, grade: 3, core: 2, combat: 204140,
+  attractive_lv: 10, skill1_lv: 8, skill2_lv: 9, ulti_skill_lv: 10,
+  harmony_cube_tid: 0, harmony_cube_lv: 0, favorite_item_tid: 0, favorite_item_lv: 0,
+  head_equip_option1_id: 101, torso_equip_option1_id: 0, arm_equip_option1_id: 0, leg_equip_option1_id: 0,
+}
+const rawDetails = { data: {
+  character_details: [rawDetail, { ...rawDetail, name_code: Number(UNMATCHED_CODE) }],
+  state_effects: [{ id: '101', function_details: [{ function_type: 'StatAtk', level: 12, function_value: -1147 }] }],
+  outpost_info: { synchro_level: 200, recycle_room_researches: sample().researches },
+} }
+const checkRaw = (options) => {
+  try {
+    const { kind, result } = sniffImport(JSON.stringify(rawDetails), options)
+    equal('识别为账号数据', kind, IMPORT_KIND.account)
+    equal('已识别和未收录角色分别统计', [result.parsed.count, result.parsed.unknown], [1, [UNMATCHED_CODE]])
+    equal('原始数据含同步器、研究和装备词条', [
+      result.parsed.synchroLevel, result.parsed.research.class.Attacker,
+      result.parsed.characters[favoriteChar.nameCode].equipments[0][0]?.functionType,
+    ], [200, 100, 'StatAtk'])
+    check('未装备魔方无需提示等级缺失', !result.report.fieldIssues['魔方等级'])
+  } catch (error) {
+    check('原始文件应进入账号导入预览', false, error.message)
+  }
+}
+checkRaw()
+checkRaw({ allowLegacyProfile: true })
+check('原始文件没有角色时提示角色详情为空', parse({ data: { character_details: [] } }).errors.some(error => error.includes('没有角色详情')))
 
 console.log('\n== 2) 正常映射 ==')
 const full = parse(sample())

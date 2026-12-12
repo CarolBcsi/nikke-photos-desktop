@@ -9,16 +9,21 @@ const storyCall = async (command, value) => {
   if (!reply.ok) throw new Error(reply.error);
   return reply.value;
 };
-contextBridge.exposeInMainWorld('nikkeDesktop', Object.freeze({
-  officialCdk: Object.freeze({
-    layout: bounds => ipcRenderer.invoke('official-cdk:layout', bounds),
-    reload: () => ipcRenderer.invoke('official-cdk:reload'),
-    home: () => ipcRenderer.invoke('official-cdk:home'),
+const embeddedWeb = channel => ({
+    layout: bounds => ipcRenderer.invoke(channel + ':layout', bounds),
+    reload: () => ipcRenderer.invoke(channel + ':reload'),
+    home: () => ipcRenderer.invoke(channel + ':home'),
     subscribe: callback => {
       const listener = (_event, state) => callback(state);
-      ipcRenderer.on('official-cdk:state', listener);
-      return () => ipcRenderer.removeListener('official-cdk:state', listener);
+      ipcRenderer.on(channel + ':state', listener);
+      return () => ipcRenderer.removeListener(channel + ':state', listener);
     },
+});
+contextBridge.exposeInMainWorld('nikkeDesktop', Object.freeze({
+  officialCdk: Object.freeze(embeddedWeb('official-cdk')),
+  arenaCalculator: Object.freeze({
+    ...embeddedWeb('arena-calculator'),
+    openExternal: () => ipcRenderer.invoke('arena-calculator:openExternal'),
   }),
   storyReader: Object.freeze({
     snapshot: () => storyCall('snapshot'),

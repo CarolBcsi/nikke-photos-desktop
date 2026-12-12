@@ -1,9 +1,18 @@
 // 独立桌面客户端的应用版本。
 // 后续发布时更新 CURRENT_VERSION，并在 CHANGELOG 最前面添加实际变更。
-export const CURRENT_VERSION = '1.2.3'
+export const CURRENT_VERSION = '1.2.4'
 
 /** 更新记录，新的在最前面。 */
 export const CHANGELOG = [{
+  "version": "1.2.4",
+  "date": "2026-11-29",
+  "items": [
+    "优化国际服导入流程",
+    "优化妮姬工具的UI显示",
+    "新增置顶功能，可以置顶妮姬工具页面内的功能页",
+    "新增PVP充能计算器。本软件仅内置nikke.top，不改动任何原网页的任何信息。"
+  ]
+}, {
   "version": "1.2.3",
   "date": "2026-11-25",
   "items": [

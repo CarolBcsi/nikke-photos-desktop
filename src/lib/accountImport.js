@@ -1,4 +1,4 @@
-// BlaBlaLink 账号导出文件（油猴脚本产出）→ 本工具的角色记录
+// BlaBlaLink 账号数据 → 本工具的角色记录
 //
 // 分工：油猴脚本只做「字段搬运 + 形状整理」，不含任何游戏业务知识；
 // 所有 **id → 术语** 的映射都在这里。纯函数，不碰 DOM / 存储 / localStorage，可被 Node 单测覆盖。
@@ -13,10 +13,9 @@ import { FIELD_RANGES, isInRange } from './fieldRanges.js'
 import { t, tData } from './i18n.js'
 import { defaultResearch, NAME_MAX } from './profileStore.js'
 import { findCharacter } from './roster.js'
+import { ACCOUNT_FORMAT, ACCOUNT_VERSION, isBlablaDetailsExport, toBlablaAccountExport } from '../../electron/blablalink-export.mjs'
 
-/** 导出文件的格式标识与版本（脚本侧必须一致） */
-export const ACCOUNT_FORMAT = 'nikke-photos-account'
-export const ACCOUNT_VERSION = 1
+export const isAccountExport = raw => raw?.format === ACCOUNT_FORMAT || isBlablaDetailsExport(raw)
 
 /**
  * 研究所等级：接口的 `tid` → 我方存档表的 `[组, 键]`。
@@ -154,7 +153,6 @@ const toCharacterRecord = (entry, character, report) => {
 
   // 魔方：接口给的是 cubeId（1000301…），我们记录里存 resourceId（10001…）
   const cubeId = asInt(entry?.cube?.cubeId)
-  const cubeLevel = pickValue(report, 'cubeLevel', '魔方等级', entry?.cube?.level)
   if (cubeId !== null && cubeId > 0) {
     const cube = findCubeByCubeId(cubeId)
     if (cube) {
@@ -162,7 +160,7 @@ const toCharacterRecord = (entry, character, report) => {
         resourceId: cube.resourceId,
         nameCn: cube.nameCn,
         nameEn: cube.nameEn,
-        level: cubeLevel,
+        level: pickValue(report, 'cubeLevel', '魔方等级', entry?.cube?.level),
       }
     } else {
       report.unknownCube += 1
@@ -213,22 +211,34 @@ const buildNotices = (report, synchroLevel) => {
 }
 
 /**
- * 解析油猴脚本导出的账号数据。
+ * 解析已读取的账号数据或 BlaBlaLink 原始角色详情。
  *
  * @returns {{ok: boolean, errors: string[], parsed: object|null, report: object|null, meta: object|null}}
  *   `parsed` 与 `profileStore.parseProfile` 同形状，可直接喂给
  *   `importAsNewProfile(parsed, { name, synchroLevel })` / `importIntoProfile(id, parsed)`。
  */
-export const parseAccountExport = (text) => {
-  const fail = (message) => ({ ok: false, errors: [message], parsed: null, report: null, meta: null })
+const fail = message => ({ ok: false, errors: [message], parsed: null, report: null, meta: null })
 
+export const parseAccountExport = (text) => {
   let raw
   try {
     raw = JSON.parse(text)
   } catch {
     return fail('不是有效的 JSON 文件')
   }
+  return parseAccountData(raw)
+}
+
+export const parseAccountData = (raw) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('文件内容不是一个对象')
+  const rawDetails = isBlablaDetailsExport(raw)
+  if (rawDetails) {
+    try {
+      raw = toBlablaAccountExport(raw.data)
+    } catch (error) {
+      return fail(error.message)
+    }
+  }
   if (raw.format !== ACCOUNT_FORMAT) {
     return fail(`不是本工具认识的账号导出文件${raw.format ? `（format=${raw.format}）` : '（缺少 format 标识）'}`)
   }
@@ -299,6 +309,6 @@ export const parseAccountExport = (text) => {
       unknown: report.unmatched,
     },
     report,
-    meta: { areaId, exportedAt: raw.exportedAt ?? '', stamp },
+    meta: { areaId, exportedAt: raw.exportedAt ?? '', stamp, rawDetails },
   }
 }

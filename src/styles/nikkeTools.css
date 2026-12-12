@@ -3,13 +3,16 @@
 .nikke-tool-panel:has(> .nikke-tool-frame) { display: flex; flex-direction: column; overflow: hidden; }
 .nikke-tool-frame { display: block; border: 0; width: 100%; height: 100%; background: var(--bg); }
 .nikke-tool-frame { flex: 1; min-height: 0; }
-.tools-switcher { flex-shrink: 0; flex-wrap: wrap; }
 .nikke-tool-panel[hidden] { display: none; }
-.tools-switcher { display: flex; gap: 8px; padding: 9px 24px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
-.tools-switcher button { border: 1px solid transparent; background: transparent; padding: 6px 16px; color: var(--text-2); border-radius: var(--radius-sm); }
-.tools-switcher button[aria-selected='true'] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary-border); }
-.tools-switcher button:has(> small) { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; line-height:1.35; }
-.tools-switcher button > small { font-size:11px; }
+.tools-switcher { display: flex; flex-shrink: 0; gap: 8px; padding: 9px 24px; border-bottom: 1px solid var(--border); background: var(--bg-2); overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
+.tool-tab { position: relative; display: flex; flex: none; white-space: nowrap; }
+.tool-tab-label { border: 1px solid transparent; background: transparent; padding: 6px 29px 6px 12px; color: var(--text-2); border-radius: var(--radius-sm); }
+.tool-tab-label[aria-selected='true'] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary-border); }
+.tool-tab-label:has(> small) { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; line-height:1.35; }
+.tool-tab-label > small { font-size:11px; }
+.tool-tab-pin { position: absolute; top: 1px; right: 1px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); color: var(--text-2); background: transparent; }
+.tool-tab-pin:hover, .tool-tab-pin[aria-pressed='true'] { color: var(--primary); background: var(--primary-soft); }
+.tool-tab-pin:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .tools-status { padding: 16px 24px; color: var(--text-2); background: var(--bg-2); border-bottom: 1px solid var(--border); }
 .tools-error { color: var(--danger); }
 .tools-status button { margin-left: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 12px; background: var(--bg-2); }

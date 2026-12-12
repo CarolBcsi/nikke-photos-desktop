@@ -97,7 +97,7 @@ export default function ImportDropLayer({ onSniffed, onError }) {
     <div className="drop-layer">
       <div className="drop-layer-box">
         <b>{t('松开以识别存档文件')}</b>
-        <span>{t('支持本工具导出的「档案」、油猴脚本导出的「账号数据」，以及 NIKKE Workshop 导出的图鉴 xlsx')}</span>
+        <span>{t('支持本工具的档案、BlaBlaLink 账号 JSON 或 NIKKE Workshop 图鉴 xlsx')}</span>
       </div>
     </div>
   )

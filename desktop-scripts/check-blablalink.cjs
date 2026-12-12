@@ -267,6 +267,33 @@ if (!process.versions.electron) {
     main.setSize(1400,1000);
     await shot('direct-import-dark');
 
+    const rawDetails = responseFor('characterDetails').data;
+    const secondCode = roster.find(character => !character.cnExclusive && character.nameCode !== code).nameCode;
+    rawDetails.character_details = [detail, {...detail,name_code:secondCode,leg_equip_option1_id:0}];
+    rawDetails.outpost_info = responseFor('outpostInfo').data.outpost_info;
+    const fileSetup = `const transfer = new DataTransfer(); transfer.items.add(new File([${JSON.stringify(JSON.stringify({data:rawDetails}))}], 'user_character_details.json', {type:'application/json'}));`;
+    const beforeFile = await profileSnapshot();
+    await js(`(()=>{${fileSetup} const input = document.querySelector('.dlg input[type=file]'); input.files = transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    const checkFilePreview = async () => {
+      await wait("document.querySelector('.acc-stats')?.textContent.includes('角色详情 JSON')");
+      assert.equal(await js("document.querySelector('.acc-stats div:nth-child(3) b').textContent"),'2 个');
+      assert.equal(await profileSnapshot(),beforeFile);
+    };
+    await checkFilePreview();
+    await js("document.querySelector('.dlg .dlg-x').click()");
+    await js(`(()=>{${fileSetup} document.querySelector('main').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));})()`);
+    await checkFilePreview();
+    await js("document.querySelector('.dlg .dlg-foot .btn-primary').click()");
+    await click('新建并导入');
+    await wait("document.querySelector('[aria-label=\"导入账号/档案数据\"]')?.textContent.includes('其中 1 名角色')");
+    assert.equal(await js("document.querySelector('.profile-row.is-current .profile-meta').textContent.includes('已录入：2已完善：1')"),true);
+    await js("document.querySelector('.dlg a[href$=\"/data\"]').click()");
+    await wait("document.querySelector('h1')?.textContent==='数据录入'");
+    assert.equal(await js("document.querySelectorAll('.data-done').length"),2);
+    await js("location.hash='#/my-nikke'");
+    await wait("document.querySelector('h1')?.textContent==='我的妮姬'");
+    assert.match(await js("document.querySelector('.page-head .count').textContent"),/已录入 2 名 · 已完善 1 名/);
+
     // Data transport checks for missing values, whitelisted output, and account changes at completion.
     const identity = {areaId:'84',roleName:'隔离国际服账号',openId:'qa_login_secret'};
     mode = 'normal';
@@ -285,7 +312,7 @@ if (!process.versions.electron) {
     }),/读取期间/);
     await assert.rejects(() => requestJson(loginSession, 'invalid', {}, new AbortController().signal),/不支持/);
     assert.deepEqual(errors,[]);
-    const report = {passed:true,realSessionTransport:true,sessionIsolated:true,remoteHasNoDesktopBridge:true,identityConfirmed:true,accountChangeRejected:true,incompleteDetailsRejected:true,rateLimitNoRetry:true,expiredSessionVisible:true,invalidResponseVisible:true,cancelNoLateImport:true,missingWarningsVisible:true,previewDoesNotWrite:true,newProfileConfirmed:true,overwriteConfirmed:true,credentialsExcluded:true,logoutClearsSession:true,narrow390:true,dark:true,nullPreserved:true,identityRecheckedAtCompletion:true};
+    const report = {passed:true,realSessionTransport:true,sessionIsolated:true,remoteHasNoDesktopBridge:true,identityConfirmed:true,accountChangeRejected:true,incompleteDetailsRejected:true,rateLimitNoRetry:true,expiredSessionVisible:true,invalidResponseVisible:true,cancelNoLateImport:true,missingWarningsVisible:true,previewDoesNotWrite:true,newProfileConfirmed:true,overwriteConfirmed:true,credentialsExcluded:true,logoutClearsSession:true,narrow390:true,dark:true,nullPreserved:true,identityRecheckedAtCompletion:true,rawFilePicker:true,rawGlobalDrop:true,recordedAndCompleteCounts:true};
     fs.writeFileSync(path.join(dir,'result.json'),JSON.stringify(report,null,2));
     fs.writeFileSync(path.join(root,'.cache/blablalink/latest-check.json'),JSON.stringify({dir,report},null,2));
     console.log(JSON.stringify(report));

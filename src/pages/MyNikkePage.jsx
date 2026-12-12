@@ -5,7 +5,7 @@ import CharacterGrid from '../components/CharacterGrid.jsx'
 import FilterBar from '../components/FilterBar.jsx'
 import { CHARACTERS, TAXONOMY, applyFilters, assetUrl, countActiveFilters } from '../lib/roster.js'
 import { ELEMENT_ORDER, elementColorOf, elementLabelOf } from '../lib/statsModel.js'
-import { fullyRecordedCodes, getCurrentProfile, getCurrentProfileId, subscribeProfiles } from '../lib/profileStore.js'
+import { countRecords, fullyRecordedCodes, getCurrentProfile, getCurrentProfileId, subscribeProfiles } from '../lib/profileStore.js'
 import { ZOOM_PRESETS, loadGridZoom, saveGridZoom } from '../lib/gridZoom.js'
 import { t, tData } from '../lib/i18n.js'
 import '../styles/myNikke.css'
@@ -48,6 +48,7 @@ export default function MyNikkePage() {
   const restored = useMemo(loadFilterState, [])
   const [profile, setProfile] = useState(() => getCurrentProfile())
   const [codes, setCodes] = useState(() => fullyRecordedCodes(getCurrentProfileId()))
+  const [recordCount, setRecordCount] = useState(countRecords)
   const [search, setSearch] = useState(restored?.search ?? '')
   const [selected, setSelected] = useState(restored?.selected ?? NO_SELECTION)
   const [toggles, setToggles] = useState(restored?.toggles ?? DEFAULT_TOGGLES)
@@ -58,6 +59,7 @@ export default function MyNikkePage() {
   useEffect(() => subscribeProfiles(() => {
     setProfile(getCurrentProfile())
     setCodes(fullyRecordedCodes(getCurrentProfileId()))
+    setRecordCount(countRecords())
   }), [])
 
   useEffect(() => {
@@ -138,10 +140,11 @@ export default function MyNikkePage() {
       <div className="page-head">
         <div>
           <h1>{t('我的妮姬')}</h1>
-          <div className="desc">{t('「{name}」中四件装备已录入完整的角色，点击头像进入角色详情', { name: profile.name })}</div>
+          <div className="desc">{t('「{name}」中四件装备均有词条的角色，点击头像进入角色详情', { name: profile.name })}</div>
         </div>
         <div className="count">
-          {t('已完善')} <strong>{completed.length}</strong> {t('名')}
+          <Link to="/data">{t('已录入')} <strong>{recordCount}</strong> {t('名')}</Link>
+          {' · '}{t('已完善')} <strong>{completed.length}</strong> {t('名')}
           {activeCount > 0 && ` · ${t('匹配 {count}', { count: filtered.length })}`}
         </div>
       </div>

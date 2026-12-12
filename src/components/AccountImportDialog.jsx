@@ -1,30 +1,26 @@
-// 「导入账号/档案数据」弹窗：统一收三种 JSON ——
-//   ① 油猴脚本导出的账号数据：本弹窗内直接确认新建 / 覆盖；
-//   ② 本工具导出的档案、③ 旧版无 format 的裸 characters 对象：交给 onProfileParsed，
-//      由调用方打开 ProfileImportFlow 走「覆盖哪个存档 / 新建存档」两步流程。
+// BlaBlaLink 账号数据在本弹窗确认，档案和 Workshop 图鉴交给 ProfileImportFlow。
 //
 // 入口放在「存档管理」页而不是「数据录入」页：导入会新建存档并切换当前存档，
 // 这是存档级操作；而数据录入页的状态是挂载时读一次的、没订阅存档变更，
 // 在那里做导入会让页面状态与当前存档错位（改一格就会把旧存档的记录写进新存档）。
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import BlablaAccountImport from './BlablaAccountImport.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import NumField from './NumField.jsx'
-import { ACCOUNT_FORMAT, parseAccountExport } from '../lib/accountImport.js'
+import { parseAccountData } from '../lib/accountImport.js'
 import { t } from '../lib/i18n.js'
-import { isWorkbookFile } from '../lib/importSniff.js'
+import { IMPORT_KIND, sniffImportFile } from '../lib/importSniff.js'
 import {
   NAME_MAX,
-  PROFILE_FORMAT,
+  fullyRecordedCodes,
   importAsNewProfile,
   importIntoProfile,
   listProfiles,
   nextProfileName,
-  parseProfile,
   setCurrentProfile,
 } from '../lib/profileStore.js'
 import { assetUrl } from '../lib/roster.js'
-import { parseWorkshopExcel } from '../lib/workshopImport.js'
 import '../styles/accountImport.css'
 
 const SCRIPT_FILE = 'nikke-photos-import.user.js'
@@ -43,7 +39,7 @@ const uniqueProfileName = (base, taken) => {
 }
 
 /**
- * @param initial          拖放场景下已解析好的账号数据（parseAccountExport 产物），非空时直接进确认态
+ * @param initial          拖放场景下已解析好的账号数据，非空时直接进确认态
  * @param onProfileParsed  读到档案类文件时交出 parseProfile 产物，由调用方打开 ProfileImportFlow
  */
 export default function AccountImportDialog({ onClose, initial = null, onProfileParsed }) {
@@ -57,8 +53,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
   const [done, setDone] = useState(null)
 
   const directImport = Boolean(window.nikkeDesktop?.blablalink)
-  const acceptAccountData = raw => {
-    const parsed = parseAccountExport(JSON.stringify(raw))
+  const showAccountPreview = parsed => {
     if (!parsed.ok) throw new Error(parsed.errors.join('；'))
     setError('')
     setResult(parsed)
@@ -73,75 +68,16 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
   const newName = result ? uniqueProfileName(trimmedName || nextProfileName(), profiles.map((item) => item.name)) : ''
 
   const readFile = async (file) => {
-    setError('')
     if (!file) return
-
-    // Workshop 图鉴是二进制 xlsx，走单独的解析链路；产物同样是「档案」形状，交给 onProfileParsed
-    if (isWorkbookFile(file)) {
-      let buffer
-      try {
-        buffer = await file.arrayBuffer()
-      } catch {
-        setError(t('读取文件失败，请重试'))
-        return
-      }
-      try {
-        const { parsed } = await parseWorkshopExcel(buffer)
-        onProfileParsed(parsed)
-      } catch (problem) {
-        setResult(null)
-        setError(t('读取失败：{message}', { message: problem?.message || problem }))
-      }
-      return
-    }
-
-    let text
+    setError('')
     try {
-      text = await file.text()
-    } catch {
-      setError(t('读取文件失败，请重试'))
-      return
+      const fileImport = await sniffImportFile(file, { allowLegacyProfile: true })
+      if (fileImport.kind === IMPORT_KIND.account) showAccountPreview(fileImport.result)
+      else onProfileParsed(fileImport.parsed)
+    } catch (problem) {
+      setResult(null)
+      setError(t('读取失败：{message}', { message: problem.message }))
     }
-    let raw
-    try {
-      raw = JSON.parse(text)
-    } catch {
-      setError(t('不是有效的 JSON 文件'))
-      return
-    }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      setError(t('文件内容不是一个对象'))
-      return
-    }
-
-    if (raw.format === ACCOUNT_FORMAT) {
-      const parsed = parseAccountExport(text)
-      if (!parsed.ok) {
-        setResult(null)
-        setError(parsed.errors.join('；'))
-        return
-      }
-      setResult(parsed)
-      setName(parsed.parsed.name || nextProfileName())
-      setSynchro(parsed.parsed.synchroLevel)
-      return
-    }
-
-    // 本工具导出的档案；无 format 的是旧版裸 characters 对象，parseProfile 本身兼容
-    if (raw.format === PROFILE_FORMAT || raw.format == null) {
-      try {
-        const parsed = parseProfile(text)
-        if (!parsed.count) throw new Error(t('文件里没有角色记录'))
-        onProfileParsed(parsed)
-      } catch (problem) {
-        setResult(null)
-        setError(t('读取失败：{message}', { message: problem?.message || problem }))
-      }
-      return
-    }
-
-    setResult(null)
-    setError(t('认不出这个文件（format={format}）。只支持油猴脚本导出的「账号数据」、本工具导出的「档案」，或 NIKKE Workshop 导出的「图鉴 xlsx」', { format: raw.format }))
   }
 
   /** 落库：两个分支都要保证「导入完就是当前存档」 */
@@ -152,10 +88,10 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
         const applied = importIntoProfile(pending.id, parsed)
         // importIntoProfile 只替换角色数据，不会把那个存档切为当前存档
         setCurrentProfile(pending.id)
-        setDone({ profileName: pending.name, imported: applied.imported, unknown: applied.unknown, overwritten: true })
+        setDone({ profileName: pending.name, imported: applied.imported, unknown: applied.unknown, fully: fullyRecordedCodes(pending.id).length, overwritten: true })
       } else {
         const applied = importAsNewProfile(parsed, { name: newName, synchroLevel: synchro })
-        setDone({ profileName: applied.profile.name, imported: applied.imported, unknown: applied.unknown, overwritten: false })
+        setDone({ profileName: applied.profile.name, imported: applied.imported, unknown: applied.unknown, fully: fullyRecordedCodes(applied.profile.id).length, overwritten: false })
       }
       setPending(null)
     } catch (problem) {
@@ -194,7 +130,9 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
                   </ul>
                 </>
               ) : null}
-              <p className="import-hint">{t('角色数据已按下表口径写入；如果需要修改，去「数据录入」页编辑即可。')}</p>
+              <p className="import-hint">
+                {t('其中 {count} 名角色的四件装备均有词条，计入「已完善」。在「数据录入」可查看所有已写入的角色。', { count: done.fully })}
+              </p>
             </>
           ) : result ? (
             <>
@@ -217,7 +155,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
               />
 
               <div className="acc-stats">
-                <div><span>{t('来源')}</span><b>BlaBlaLink{result.meta.areaId ? ` · area ${result.meta.areaId}` : ''}</b></div>
+                <div><span>{t('来源')}</span><b>BlaBlaLink{result.meta.rawDetails ? ` · ${t('角色详情 JSON')}` : result.meta.areaId ? ` · area ${result.meta.areaId}` : ''}</b></div>
                 <div><span>{t('导出时间')}</span><b>{result.meta.stamp || t('未知')}</b></div>
                 <div><span>{t('将写入角色')}</span><b>{t('{count} 个', { count: result.parsed.count })}</b></div>
                 <div><span>{t('图鉴未收录')}</span><b>{t('{count} 个', { count: unmatched.length })}</b></div>
@@ -237,7 +175,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
             </>
           ) : (
             <>
-              {directImport && <BlablaAccountImport onReady={acceptAccountData}/>}
+              {directImport && <BlablaAccountImport onReady={raw => showAccountPreview(parseAccountData(raw))}/>}
               {!directImport && <p className="dlg-text">
                 {t('BlaBlaLink 账号数据需要先在浏览器里装一个油猴脚本：脚本在你的浏览器内直接向官方接口取数，数据只留在本机，不会上传到任何服务器。')}
               </p>}
@@ -255,7 +193,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
                 }}
               >
                 <p className="ocr-drop-text">
-                  {t('把 BlaBlaLink 账号导出的 JSON（油猴脚本）、本工具导出的档案，或 NIKKE Workshop 导出的图鉴 xlsx 拖拽至此，或选择本地文件')}
+                  {t('拖入或选择 BlaBlaLink 账号 JSON（原始角色详情或油猴导出）、本工具档案或 NIKKE Workshop 图鉴 xlsx')}
                 </p>
                 <div className="ocr-drop-actions">
                   <button type="button" className="btn btn-sm" onClick={() => fileRef.current?.click()}>{t('选择文件')}</button>
@@ -285,7 +223,10 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
 
         <div className="dlg-foot">
           {done ? (
-            <button type="button" className="btn btn-primary" onClick={onClose}>{t('完成')}</button>
+            <>
+              <Link className="btn" to="/data" onClick={onClose}>{t('前往数据录入')}</Link>
+              <button type="button" className="btn btn-primary" onClick={onClose}>{t('完成')}</button>
+            </>
           ) : result ? (
             <>
               <button type="button" className="btn" onClick={() => { setResult(null); setError('') }}>{directImport ? '重新读取或选择文件' : t('重新选择文件')}</button>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import '../styles/officialCdk.css'
+import '../styles/embeddedWeb.css'
 
-export default function OfficialCdkPage({ active }) {
+export default function EmbeddedWebToolPage({ active, tool }) {
   const container = useRef(null)
-  const api = window.nikkeDesktop?.officialCdk
-  const [state, setState] = useState({ loading: true, error: '', origin: 'https://nikke.qq.com' })
+  const api = window.nikkeDesktop?.[tool.bridge]
+  const [state, setState] = useState({ loading: true, error: '', origin: tool.site })
 
   useEffect(() => {
     if (!api || !active) return
@@ -40,7 +40,7 @@ export default function OfficialCdkPage({ active }) {
       window.removeEventListener('resize', schedule)
       window.removeEventListener('scroll', schedule, true)
       cancelAnimationFrame(frame)
-      api.layout(null).catch(error => console.error('关闭官方网页显示区域失败', error))
+      api.layout(null).catch(error => console.error('关闭内置网页显示区域失败', error))
     }
   }, [active, api])
 
@@ -49,15 +49,16 @@ export default function OfficialCdkPage({ active }) {
     catch (error) { setState(value => ({ ...value, error: error.message })) }
   }
 
-  if (!api) return <div className="tools-status">请重启桌面客户端后使用官方兑换网页。</div>
-  return <div className="official-cdk-page">
-    <div className="official-cdk-toolbar">
-      <span>国服官方兑换网页 · {state.origin}</span>
+  if (!api) return <div className="tools-status">请在桌面客户端中打开{tool.name}。</div>
+  return <div className="embedded-web-page">
+    <div className="embedded-web-toolbar">
+      <span>{tool.pageTitle} · {state.origin}</span>
       <button className="btn btn-sm" onClick={() => command('reload')}>刷新</button>
-      <button className="btn btn-sm" onClick={() => command('home')}>返回兑换首页</button>
+      <button className="btn btn-sm" onClick={() => command('home')}>{tool.homeLabel}</button>
+      {api.openExternal && <button className="btn btn-sm" onClick={() => command('openExternal')}>用浏览器打开</button>}
       {state.loading && <span role="status">正在加载…</span>}
     </div>
     {state.error && <div className="tools-status tools-error" role="alert">{state.error}</div>}
-    <div className="official-cdk-content" ref={container} aria-label="官方兑换网页内容" />
+    <div className="embedded-web-content" ref={container} aria-label={tool.pageTitle + '内容'} />
   </div>
 }

@@ -143,6 +143,11 @@ app.whenReady().then(async () => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('official-cdk:state',state);
   }});
   registerOfficialCdk({ipcMain, requireSender:requireResourceSender, service:officialCdk});
+  const {createArenaCalculator, registerArenaCalculator} = require('./arena-calculator.cjs');
+  const arenaCalculator = createArenaCalculator({window:mainWindow, onState:state => {
+    if (!mainWindow.isDestroyed()) mainWindow.webContents.send('arena-calculator:state',state);
+  }});
+  registerArenaCalculator({ipcMain, requireSender:requireResourceSender, service:arenaCalculator});
   const storyService = createStoryReader({dataRoot, onProgress:state => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('story-reader:progress', state);
   }});

@@ -13,6 +13,7 @@ import {
   fullyRecordedCodes,
   getCurrentProfileId,
   listProfiles,
+  recordedCodes,
   nextProfileName,
   setCurrentProfile,
   subscribeProfiles,
@@ -129,6 +130,7 @@ export default function ProfilesPage() {
   const decorated = useMemo(() => profiles.map((profile) => ({
     ...profile,
     isCurrent: profile.id === currentId,
+    recorded: recordedCodes(profile.id).length,
     fully: fullyRecordedCodes(profile.id).length,
   })), [profiles, currentId])
 
@@ -270,6 +272,7 @@ export default function ProfilesPage() {
                 {profile.isCurrent ? <span className="profile-badge">{t('当前')}</span> : null}
               </div>
               <div className="profile-meta">
+                <span>{t('已录入：')}<strong>{profile.recorded}</strong></span>
                 <span>{t('已完善：')}<strong>{profile.fully}</strong></span>
                 <span>{t('同步器等级 {level}', { level: profile.synchroLevel })}</span>
                 <span>{t('最近修改 {time}', { time: formatTime(profile.updatedAt) })}</span>
@@ -280,6 +283,7 @@ export default function ProfilesPage() {
               <button
                 type="button"
                 className="btn btn-sm"
+                title={t('查看四件装备均有词条的角色')}
                 onClick={() => patchView({ openProfileId: profile.id, pageScroll: window.scrollY })}
               >
                 {t('角色一览')}
@@ -370,7 +374,7 @@ export default function ProfilesPage() {
             </div>
             <div className="dlg-body">
               <p className="dlg-text">
-                {t('确定删除存档「{name}」？该存档已完善 {count} 个角色的数据会一并删除，且无法恢复。', { name: confirmDelete.name, count: confirmDelete.fully })}
+                {t('确定删除存档「{name}」？该存档已录入的 {count} 名角色数据会一并删除，且无法恢复。', { name: confirmDelete.name, count: confirmDelete.recorded })}
               </p>
             </div>
             <div className="dlg-foot">

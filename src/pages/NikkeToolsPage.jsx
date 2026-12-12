@@ -5,11 +5,24 @@ import '../styles/nikkeTools.css'
 import ResourceIncomePage from './ResourceIncomePage.jsx'
 import { playUiSound } from '../lib/uiSound.js'
 import { effectEnabled, subscribeMotionPreference } from '../lib/motionPreference.js'
-import OfficialCdkPage from './OfficialCdkPage.jsx'
+import EmbeddedWebToolPage from './EmbeddedWebToolPage.jsx'
 const StoryReaderPage = lazy(() => import('./StoryReaderPage.jsx'))
 const DamageSimulatorPage = lazy(() => import('./DamageSimulatorPage.jsx'))
 const SynchroPlannerPage = lazy(() => import('./SynchroPlannerPage.jsx'))
 import RerollEquipmentImportDialog from '../components/RerollEquipmentImportDialog.jsx'
+
+const READY_TOOLS = NIKKE_TOOLS.filter(tool => tool.status === 'ready')
+const TOOLS_BY_ID = new Map(READY_TOOLS.map(tool => [tool.id, tool]))
+const PINNED_TOOLS_KEY = 'nikke-photos/pinned-tools'
+
+function loadPinnedToolIds() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(PINNED_TOOLS_KEY))
+    return Array.isArray(ids) ? [...new Set(ids.filter(id => TOOLS_BY_ID.has(id)))] : []
+  } catch {
+    return []
+  }
+}
 
 function toolMotionPreferences() {
   return { reduceMotion: !effectEnabled('interface'), clickEffect: effectEnabled('click'), washEffect: effectEnabled('wash') }
@@ -100,23 +113,64 @@ function ToolFrame({ tool, active }) {
 
 
 export default function NikkeToolsPage() {
+  const toolTabs = useRef(null)
   const [selected, setSelected] = useState(() => {
     const saved = localStorage.getItem('nikke-photos/last-tool')
-    return NIKKE_TOOLS.find(tool => tool.id === saved && tool.status === 'ready')?.id || DEFAULT_NIKKE_TOOL.id
+    return TOOLS_BY_ID.has(saved) ? saved : DEFAULT_NIKKE_TOOL.id
   })
   const [visited, setVisited] = useState(() => [selected])
+  const [pinnedIds, setPinnedIds] = useState(loadPinnedToolIds)
+  const pinnedSet = new Set(pinnedIds)
+  const orderedTools = [
+    ...pinnedIds.map(id => TOOLS_BY_ID.get(id)),
+    ...READY_TOOLS.filter(tool => !pinnedSet.has(tool.id)),
+  ]
+
+  useEffect(() => {
+    localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(pinnedIds))
+  }, [pinnedIds])
+
+  useEffect(() => {
+    const tabs = toolTabs.current
+    const scrollWithWheel = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? tabs.clientWidth : 1
+      const maxScroll = tabs.scrollWidth - tabs.clientWidth
+      const next = Math.max(0, Math.min(maxScroll, tabs.scrollLeft + event.deltaY * unit))
+      if (next === tabs.scrollLeft) return
+      event.preventDefault()
+      tabs.scrollLeft = next
+    }
+    tabs.addEventListener('wheel', scrollWithWheel, { passive: false })
+    return () => tabs.removeEventListener('wheel', scrollWithWheel)
+  }, [])
+
+  const togglePin = id => setPinnedIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])
   const select = (id) => {
     setVisited(value => value.includes(id) ? value : [...value, id])
     setSelected(id)
     localStorage.setItem('nikke-photos/last-tool', id)
   }
   return <main className="nikke-tools-page" aria-label={t('妮姬工具')}>
-    <nav className="tools-switcher" role="tablist" aria-label={t('工具切换')}>
-      {NIKKE_TOOLS.filter(tool => tool.status === 'ready').map(tool =>
-        <button key={tool.id} type="button" role="tab" id={`tab-${tool.id}`} aria-controls={`panel-${tool.id}`}
-          aria-selected={selected === tool.id} onClick={() => select(tool.id)}>{tool.subtitle?<><span>{t(tool.label)}</span><small>{t(tool.subtitle)}</small></>:t(tool.name)}</button>)}
+    <nav ref={toolTabs} className="tools-switcher" role="tablist" aria-label={t('工具切换')}>
+      {orderedTools.map(tool => {
+        const pinned = pinnedSet.has(tool.id)
+        return <div key={tool.id} className="tool-tab" role="presentation">
+          <button className="tool-tab-label" type="button" role="tab" id={`tab-${tool.id}`} aria-controls={`panel-${tool.id}`}
+            aria-selected={selected === tool.id} onClick={() => select(tool.id)}>
+            {tool.subtitle ? <><span>{t(tool.label)}</span><small>{t(tool.subtitle)}</small></> : t(tool.name)}
+          </button>
+          <button className="tool-tab-pin" type="button" aria-pressed={pinned} aria-label={t('置顶「{tool}」', { tool: t(tool.name) })}
+            title={pinned ? t('取消置顶') : t('置顶')} onClick={() => togglePin(tool.id)}>
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 3v6l3 3v2H5v-2l3-3V3zM12 14v6" />
+            </svg>
+          </button>
+        </div>
+      })}
     </nav>
     {NIKKE_TOOLS.filter(tool => visited.includes(tool.id)).map(tool =>
-      ['native','damage','story','official','synchro'].includes(tool.kind) ? <section key={tool.id} hidden={selected !== tool.id} className="nikke-tool-panel" role="tabpanel" id={`panel-${tool.id}`} aria-labelledby={`tab-${tool.id}`}>{tool.kind==='synchro'?<Suspense fallback={<div className="tools-status">正在加载升级计算…</div>}><SynchroPlannerPage/></Suspense>:tool.kind==='official'?<OfficialCdkPage active={selected === tool.id}/>:tool.kind==='story'?<Suspense fallback={<div className="tools-status">正在加载主线剧情…</div>}><StoryReaderPage active={selected === tool.id}/></Suspense>:tool.kind==='damage'?<Suspense fallback={<div className="tools-status">正在加载编队伤害模拟…</div>}><DamageSimulatorPage/></Suspense>:<ResourceIncomePage />}</section> : <ToolFrame key={tool.id} tool={tool} active={selected === tool.id} />)}
+      ['native','damage','story','web','synchro'].includes(tool.kind) ? <section key={tool.id} hidden={selected !== tool.id} className="nikke-tool-panel" role="tabpanel" id={`panel-${tool.id}`} aria-labelledby={`tab-${tool.id}`}>{tool.kind==='synchro'?<Suspense fallback={<div className="tools-status">正在加载升级计算…</div>}><SynchroPlannerPage/></Suspense>:tool.kind==='web'?<EmbeddedWebToolPage active={selected === tool.id} tool={tool}/>:tool.kind==='story'?<Suspense fallback={<div className="tools-status">正在加载主线剧情…</div>}><StoryReaderPage active={selected === tool.id}/></Suspense>:tool.kind==='damage'?<Suspense fallback={<div className="tools-status">正在加载编队伤害模拟…</div>}><DamageSimulatorPage/></Suspense>:<ResourceIncomePage />}</section> : <ToolFrame key={tool.id} tool={tool} active={selected === tool.id} />)}
   </main>
 }
