@@ -39,7 +39,7 @@ export default function DamageEventDetails({run}) {
     return `${event.name} · ${event.stat} · ${format(event.value)}`
   }
   return <section className="damage-card">
-    <div className="comparison-actions"><h3>详细战斗日志</h3><button onClick={()=>save(JSON.stringify({engine:DAMAGE_CATALOG.commit,draft:run.draft,events:details},null,2),'NIKKE-战斗日志.json')}>导出战斗日志</button></div>
+    <div className="comparison-actions"><h3>详细战斗日志</h3><button onClick={()=>save(JSON.stringify({engine:run.result.evaluator.commit,draft:run.draft,events:details},null,2),'NIKKE-战斗日志.json')}>导出战斗日志</button></div>
     <div className="damage-fields">
       <label className="damage-field"><span>事件类型</span><select value={type} onChange={change(setType)}>{eventTypes.map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>
       <label className="damage-field"><span>角色</span><select value={character} onChange={change(setCharacter)}><option value="">全部</option>{run.result.members.map(member=><option key={member.name} value={member.name}>{label(member.name)}</option>)}</select></label>

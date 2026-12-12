@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>红球计算器困难进度</title>
+<script>
+  // Only the saved hard-stage ID crosses the isolated tool origin.
+  const key = 'nikke-tools:core-dust:v1'
+  function publish() {
+    let id
+    try {
+      id = JSON.parse(localStorage.getItem(key))?.hbid
+    } catch {
+      parent.postMessage({type:'core-dust:hard-progress', error:true}, location.protocol === 'nikke:' ? 'nikke://app' : location.origin)
+      return
+    }
+    parent.postMessage({type:'core-dust:hard-progress', id}, location.protocol === 'nikke:' ? 'nikke://app' : location.origin)
+  }
+  window.addEventListener('storage', e => { if (e.key === key || e.key === null) publish() })
+  publish()
+</script>

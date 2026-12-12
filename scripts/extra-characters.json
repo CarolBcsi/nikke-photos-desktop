@@ -17,8 +17,18 @@
     "原版贝洛塔3007/c060保留；新变体无已核实国服/珍藏品/超标准标记；当前技能图标目录未含63，保持既有可选图标缺失路径，不套用原版技能图标。",
     "2026-10-25：用户要求更换为其提供的贝洛塔：南瓜女巫 (1).png，原始2048×2048透明PNG原字节复制为c063.png；当前引用已切换，旧Enikk webp仅保留历史兼容，不作为默认立绘。"
   ],
-  "revision": "2026-11-23",
+  "revision": "2026-12-12",
   "skillIcons": {
+    "34": {
+      "skill1": "generic/icn_skill_damage_01.png",
+      "skill2": "generic/icn_skill_atkup_01.png",
+      "burst": "burst/c034.webp"
+    },
+    "522": {
+      "skill1": "generic/icn_skill_heal_01.png",
+      "skill2": "generic/icn_skill_atkup_01.png",
+      "burst": "burst/c522.webp"
+    },
     "530": {
       "skill1": "generic/icn_skill_debuffimmune_01.png",
       "skill2": "generic/icn_skill_atkup_01.png",
@@ -125,6 +135,48 @@
       "original_rare": "SSR",
       "element": "Iron",
       "class": "Supporter",
+      "corporation": "ELYSION"
+    },
+    {
+      "nameCode": "5189",
+      "resourceId": "522",
+      "nameCn": "布蕾德：圣诞蛋糕",
+      "nameEn": "Bready: Santa Stollen",
+      "aliases": ["布蕾德：聖誕蛋糕"],
+      "avatar": "avatars/si_c522_00_s.webp",
+      "artworks": [
+        {
+          "id": "default",
+          "label": "默认",
+          "file": "c522.webp"
+        }
+      ],
+      "use_burst_skill": "Step2",
+      "weapon_type": "SR",
+      "original_rare": "SSR",
+      "element": "Wind",
+      "class": "Attacker",
+      "corporation": "TETRA"
+    },
+    {
+      "nameCode": "5190",
+      "resourceId": "34",
+      "nameCn": "基里：眼花鲁道夫",
+      "nameEn": "Quiry: Blind Rudolph",
+      "aliases": ["基里：眼花魯道夫"],
+      "avatar": "avatars/si_c034_00_s.webp",
+      "artworks": [
+        {
+          "id": "default",
+          "label": "默认",
+          "file": "c034.webp"
+        }
+      ],
+      "use_burst_skill": "Step3",
+      "weapon_type": "MG",
+      "original_rare": "SSR",
+      "element": "Wind",
+      "class": "Attacker",
       "corporation": "ELYSION"
     }
   ]

@@ -37,7 +37,7 @@ export default function ProfileImportFlow({ parsed, onDone, onClose }) {
 
   const create = (values) => {
     try {
-      onDone(importAsNewProfile(draft, values), t('「{name}」', { name: values.name }))
+      onDone(importAsNewProfile({ ...draft, research: values.research }, values), t('「{name}」', { name: values.name }))
     } catch (problem) {
       setError(t('导入失败：{message}', { message: problem?.message || problem }))
     }
@@ -52,6 +52,7 @@ export default function ProfileImportFlow({ parsed, onDone, onClose }) {
           // Workshop 图鉴导入按「workshop导入N」自动编号，其他导入沿用「存档N」
           name: draft.name || (draft.origin === 'workshop' ? nextWorkshopProfileName() : nextProfileName()),
           synchroLevel: draft.synchroLevel,
+          research: draft.research,
           remark: draft.remark,
         }}
         // 取消新建 → 退回上一步，而不是把整个导入丢掉

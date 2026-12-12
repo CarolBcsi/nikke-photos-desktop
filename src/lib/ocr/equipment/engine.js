@@ -131,46 +131,7 @@ const runV2 = async (image, {
   const regions = createEffectRowRegions(panelInfo.box, rowInfo.centers, image)
   timing.stages.roiMs = Date.now() - roiStart
 
-  const rows = []
-  let guardFailedAny = false
-  for (const region of regions) {
-    const judge = judgeUnearnedRow(image, region, { panelWidth: region.panelWidth })
-    if (judge.unearned) {
-      rows.push(await adjudicateRow({ position: region.position, nameMatch: null, unearned: true }))
-      continue
-    }
-
-    const darkRow = isDarkEffectRow(image, region.full)
-
-    const nameStart = Date.now()
-    const glyph = nameGlyphFromRegion(image, region.label, { darkRow })
-    const nameMatch = glyph ? matchNameGlyph(glyph, nameTemplates, { family: nameFamilyForRow(darkRow) }) : null
-    timing.stages.nameMs += Date.now() - nameStart
-
-    const valueStyle = classifyValueStyle(image, region.value, { darkBackground: darkRow })
-    const observed = valueMaskFromRegion(image, region.value, { blueText: isBlueTextStyle(valueStyle) })
-    const guard = readRegionInk(image, region.value, { mode: 'blue' })
-    if (guard.guardFailed) guardFailedAny = true
-
-    const valueStart = Date.now()
-    const row = await adjudicateRow({
-      position: region.position,
-      nameMatch,
-      unearned: false,
-      valueStyle,
-      darkRow,
-      regionGuardFailed: guard.guardFailed,
-      matchValue: (functionType) => matchEquipmentValueTemplate(observed, functionType, {
-        valueStyle,
-        includeCandidate: true,
-        loadFullTemplate,
-        loadGlyph,
-      }),
-    })
-    timing.stages.valueMs += Date.now() - valueStart
-    rows.push(row)
-  }
-
+  const { rows, guardFailedAny } = await recognizeRegions(image, regions, { nameTemplates, loadFullTemplate, loadGlyph }, timing)
   rows.sort((left, right) => left.position - right.position)
   if (rows.some((row) => row.status === 'unknown')) warnings.push('ROW_VALUE_UNRESOLVED')
   if (guardFailedAny) warnings.push('ROI_CLIPPED')
@@ -213,3 +174,47 @@ const runV2 = async (image, {
 export const recognizeEquipment = (image, opts = {}) => (
   opts?.engine === 'legacy' ? recognizeEquipmentLegacy(image, opts) : recognizeEquipmentV2(image, opts)
 )
+
+export async function recognizeRegions(image, regions, { nameTemplates, loadFullTemplate, loadGlyph }, timing = { stages: { nameMs: 0, valueMs: 0 } }) {
+  const rows = []
+  let guardFailedAny = false
+  for (const region of regions) {
+    const judge = judgeUnearnedRow(image, region, { panelWidth: region.panelWidth })
+    if (judge.unearned) {
+      rows.push(await adjudicateRow({ position: region.position, nameMatch: null, unearned: true }))
+      continue
+    }
+
+    const darkRow = isDarkEffectRow(image, region.full)
+
+    const nameStart = Date.now()
+    const glyph = nameGlyphFromRegion(image, region.label, { darkRow })
+    const nameMatch = glyph ? matchNameGlyph(glyph, nameTemplates, { family: nameFamilyForRow(darkRow) }) : null
+    timing.stages.nameMs += Date.now() - nameStart
+
+    const valueStyle = classifyValueStyle(image, region.value, { darkBackground: darkRow })
+    const observed = valueMaskFromRegion(image, region.value, { blueText: isBlueTextStyle(valueStyle) })
+    const guard = readRegionInk(image, region.value, { mode: 'blue' })
+    if (guard.guardFailed) guardFailedAny = true
+
+    const valueStart = Date.now()
+    const row = await adjudicateRow({
+      position: region.position,
+      nameMatch,
+      unearned: false,
+      valueStyle,
+      darkRow,
+      regionGuardFailed: guard.guardFailed,
+      matchValue: (functionType) => matchEquipmentValueTemplate(observed, functionType, {
+        valueStyle,
+        includeCandidate: true,
+        loadFullTemplate,
+        loadGlyph,
+      }),
+    })
+    timing.stages.valueMs += Date.now() - valueStart
+    rows.push(row)
+  }
+
+  return { rows, guardFailedAny }
+}

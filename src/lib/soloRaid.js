@@ -1,4 +1,4 @@
-import { DAMAGE_CATALOG, DAMAGE_STATS, damageEquipment, damageMemberOperations, buildDamageRequest, defaultBattle, entryFor } from './damageSimulator.js'
+import { DAMAGE_CATALOG, canReadDamageEngine, DAMAGE_STATS, damageEquipment, damageMemberOperations, buildDamageRequest, defaultBattle, entryFor } from './damageSimulator.js'
 
 export const SOLO_RAID_KEY='nikke-photos/solo-raid/v1'
 const copy=value=>JSON.parse(JSON.stringify(value))
@@ -70,9 +70,9 @@ export function prepareSoloRaidQueue(input,teamId=null) {
   if(!queue.length)throw Error('请至少编成一支五人队伍并勾选参与计算')
   return {raid,queue,skipped:raid.teams.filter(t=>!queue.some(q=>q.teamId===t.id)).map(t=>t.id)}
 }
-export function validateSoloRaidResult(result,draft) {
+export function validateSoloRaidResult(result,draft,engine=DAMAGE_CATALOG.commit) {
   const names=buildDamageRequest(draft).squad
-  if(result?.schema_version!==2||result.evaluator?.commit!==DAMAGE_CATALOG.commit||!Number.isFinite(result.total_damage)||result.total_damage<0||!Array.isArray(result.members)||result.members.length!==names.length||!Number.isFinite(result.duration)||Number(result.duration)!==Number(draft.battle.duration))throw Error('伤害结果与当前引擎或输入不一致')
+  if(result?.schema_version!==2||result.evaluator?.commit!==engine||!Number.isFinite(result.total_damage)||result.total_damage<0||!Array.isArray(result.members)||result.members.length!==names.length||!Number.isFinite(result.duration)||Number(result.duration)!==Number(draft.battle.duration))throw Error('伤害结果与当前引擎或输入不一致')
   if(result.members.some((m,i)=>m.name!==names[i]||!Number.isFinite(m.damage)||m.damage<0))throw Error('伤害结果角色与输入不一致')
   if(result.members.reduce((sum,m)=>sum+m.damage,0)!==result.total_damage)throw Error('成员伤害之和与队伍总伤害不一致')
   return result
@@ -110,6 +110,8 @@ export function readSoloRaidWorkspace(storage) {
     const records=(Array.isArray(parsed.records)?parsed.records:[]).slice(0,10).filter(record=>{
       try{
         if(!text(record.id,80)||!text(record.createdAt,80)||record.status!=='completed')return false
+        const engine=record.results?.[0]?.result?.evaluator?.commit
+        if(!canReadDamageEngine(engine))return false
         const wanted=record.queueIds
         if(!Array.isArray(wanted)||!wanted.length||new Set(wanted).size!==wanted.length||!Array.isArray(record.results)||record.results.length!==wanted.length)return false
         const prepared=prepareSoloRaidQueue(record.raid,wanted.length===1?wanted[0]:null)
@@ -117,7 +119,7 @@ export function readSoloRaidWorkspace(storage) {
         for(const [i,id]of wanted.entries()){
           const q=prepared.queue.find(q=>q.teamId===id),item=record.results[i]
           if(!q||item.teamId!==id||JSON.stringify(q.draft)!==JSON.stringify(item.draft))return false
-          validateSoloRaidResult(item.result,item.draft)
+          validateSoloRaidResult(item.result,item.draft,engine)
         }
         return true
       }catch{return false}
@@ -128,6 +130,6 @@ export function readSoloRaidWorkspace(storage) {
 export function parseSoloRaidFile(textValue) {
   if(typeof textValue!=='string'||textValue.length>2e6)throw Error('五队方案文件不得超过 2 MB')
   const value=JSON.parse(textValue)
-  if(value.format!=='nikke-solo-raid'||value.version!==1||value.engine!==DAMAGE_CATALOG.commit)throw Error('五队方案格式或引擎版本不匹配')
+  if(value.format!=='nikke-solo-raid'||value.version!==1||!canReadDamageEngine(value.engine))throw Error('五队方案格式或引擎版本不匹配')
   return validateSoloRaidDraft(value.raid)
 }

@@ -14,6 +14,7 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
   if(command==='collectionStatus')return status;
   if(command==='windows')return {count:1,windows:[{hwnd:'123',pid:123,title:'测试国服窗口'}]};
   if(command==='prepareGame')return {connected:true,captureBackend:'PrintWindow',captureFallback:true,target:{hwnd:'123',pid:123,title:'测试国服窗口'},windows:[{hwnd:'123',pid:123,title:'测试国服窗口'}]};
+  if(command==='collectionEditLevel'){status.draft[args.nameCode].equipment[args.slot].level=args.level;return status;}
   if(command==='collectionEditRow'){const r={position:args.position,status:args.row.status,functionType:args.row.functionType,name:'攻击力增加',value:args.row.value,tier:4,manual:true};status.draft[args.nameCode].equipment[args.slot].rows[args.position-1]=r;return status;}
   if(command==='collectionArchiveReceipt'){shots.releaseReview(status.reviewImageIds||[]);status={active:false,stage:'idle',draft:{},logs:[]};preferences={...preferences,nameCodes:[]};return {...status,archiveSaved:{profileName:args.profileName,count:args.nameCodes.length}};}
   if(command==='collectionReviewDone'){shots.releaseReview(status.reviewImageIds||[]);status.reviewReleasedAt=Date.now();return status;}
@@ -34,7 +35,9 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  assert.equal(await web.executeJavaScript("!!document.querySelector('.roster-scope-bar')"),false);
  assert.equal(await web.executeJavaScript("document.querySelectorAll('.collection-shared-filters .switch').length"),2);
  assert.equal(await web.executeJavaScript("document.querySelectorAll('[aria-label=\"采集角色列表\"] input').length"),cnCount);
- assert.equal(await web.executeJavaScript("!!document.querySelector('[aria-label=\"采集 米哈拉：羁绊锁链\"]')"),false);
+ for(const name of ['米哈拉','米哈拉：羁绊锁链']){
+  assert.ok(await web.executeJavaScript(`!!document.querySelector('[aria-label="采集 ${name}"]')`));
+ }
  assert.equal(await web.executeJavaScript("document.querySelectorAll('.collection-shared-filters .fgroup').length"),6);
  assert.ok(await web.executeJavaScript("(()=>{const b=[...document.querySelectorAll('.collection-shared-filters .fgroup-btn')];return Math.abs(b[0].getBoundingClientRect().top-b[1].getBoundingClientRect().top)<2})()"));
  await until("[...document.querySelectorAll('.collection-role-icons img')].every(img=>img.complete&&img.naturalWidth>0)",'role icons');
@@ -79,7 +82,7 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  await snapshot('background-recognition');
  const roster=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../src/data/roster.json'))).characters,byCode=new Map(roster.map(c=>[c.nameCode,c]));
  const makeRows=()=>[1,2,3].map(position=>({position,status:'empty',reason:'unearned'}));
- const equipment=()=>Object.fromEntries(['head','chest','hands','legs'].map(slot=>[slot,{slot,rows:makeRows()}]));
+ const equipment=()=>Object.fromEntries(['head','chest','hands','legs'].map(slot=>[slot,{slot,classification:slot==="chest"?"non_overload":"overload",level:slot==="chest"?0:5,rows:makeRows()}]));
  status.draft=Object.fromEntries(status.nameCodes.map(code=>[code,{nameCode:code,name:byCode.get(code).nameCn,status:'complete',equipment:equipment()}]));
  status.draft[status.nameCodes[0]].equipment.head.rows[0]={position:1,status:'unreadable',name:'攻击力增加',functionType:'StatAtk',value:6.88,suggested:true,needsConfirm:true,flags:['NAME_LOW_CONFIDENCE']};
  status.draft[status.nameCodes[0]].equipment.head.rows[2]={position:3,status:'unreadable',name:'防御力增加',functionType:'StatDef',value:4.77,suggested:true,needsConfirm:true};
@@ -109,6 +112,9 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  await snapshot('results-light');await click('需要核对');assert.equal(await web.executeJavaScript("document.querySelectorAll('.collection-result').length"),1);
  await click('已跳过');assert.equal(await web.executeJavaScript("document.querySelectorAll('.collection-result').length"),1);await click('全部结果');
  const first=status.draft[status.nameCodes[0]].name;
+ assert.equal(await web.executeJavaScript("document.querySelector('.collection-result tbody select').value"),'5');
+ await web.executeJavaScript("(()=>{const el=document.querySelector('.collection-result tbody select');el.value='4';el.dispatchEvent(new Event('change',{bubbles:true}))})()");
+ await until("document.querySelector('.collection-result tbody select').value==='4'",'edited enhancement');
  assert.ok(await web.executeJavaScript("document.body.innerText.includes('攻击力增加 6.88% · 需核对')"));
  await web.executeJavaScript("document.querySelector('.collection-result').scrollIntoView({block:'start'})");
 
@@ -174,6 +180,7 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  await web.executeJavaScript("Storage.prototype.setItem=window.__originalArchiveSet;delete window.__originalArchiveSet");
  await click('确认写入所选角色（2）');await click('写入档案');await until("document.body.innerText.includes('已写入「')",'archive saved');
  const saved=await web.executeJavaScript(`(()=>{const index=JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/index'));return JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/data/'+index.currentId)).characters[${JSON.stringify(fixtureCode)}]})()`);
+ assert.deepEqual(saved.equipmentMeta[0],{tier:'T10',level:4});assert.equal(saved.equipmentMeta[1].level,0);
  assert.equal(saved.equipments[0][0].functionType,'StatAtk');assert.equal(saved.equipments[0][0].level,4);assert.equal(saved.equipments[0][2].value,9.7);assert.equal(saved.equipments[0][1],null);assert.equal(saved.skills.skill1,7);assert.equal(saved.combat,1234);
  await snapshot('review-written-light');
  assert.equal(shots.stats().count,1);assert.ok(shots.read(searchId).available);

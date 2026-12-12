@@ -20,6 +20,14 @@ const embeddedWeb = channel => ({
     },
 });
 contextBridge.exposeInMainWorld('nikkeDesktop', Object.freeze({
+  liveReroll: Object.freeze({
+    control: (command, value) => ipcRenderer.invoke('reroll:control', command, value),
+    subscribe: callback => {
+      const receive = (_, state) => callback(state);
+      ipcRenderer.on('reroll:state', receive);
+      return () => ipcRenderer.removeListener('reroll:state', receive);
+    },
+  }),
   officialCdk: Object.freeze(embeddedWeb('official-cdk')),
   arenaCalculator: Object.freeze({
     ...embeddedWeb('arena-calculator'),

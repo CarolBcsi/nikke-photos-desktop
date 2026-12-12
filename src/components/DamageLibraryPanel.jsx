@@ -157,7 +157,7 @@ export default function DamageLibraryPanel({disabled,onLoad}) {
       if(disabledRef.current)throw Error('请等待计算或存档完成')
       if(editor.mode==='folder')await saveDamageLibraryFolder(fields.title,editor.item)
       else if(editor.mode==='metadata')await updateDamageLibraryMetadata(editor.item,fields)
-      else await saveDamageLibraryItem({...fields,kind:editor.item.kind,payload:editor.item.payload})
+      else await saveDamageLibraryItem({...fields,kind:editor.item.kind,payload:editor.item.payload,engine:editor.item.engine})
       setNotice('已保存。')
     }}/>}
   </div>

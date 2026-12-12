@@ -39,11 +39,11 @@ export default function DataEntryPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const selectedCode = searchParams.get('code') || ''
-  // 从「角色详情」跳入：单角色编辑模式——隐藏左侧选择器并显示返回按钮；从顶部 Tab 进入则显示完整工作区
-  const fromDetail = location.state?.from === 'character'
+  const fromPower = location.state?.from === 'combat-power'
+  const single = fromPower || location.state?.from === 'character'
   const goBack = () => {
     if (location.key !== 'default') navigate(-1)
-    else navigate('/')
+    else navigate(fromPower ? '/tools' : '/')
   }
   const character = selectedCode ? findCharacter(selectedCode) : null
   const sample = useMemo(() => getTestProfile(selectedCode), [selectedCode])
@@ -176,19 +176,19 @@ export default function DataEntryPage() {
 
   return (
     <main className="page">
-      {fromDetail ? (
+      {single ? (
         <button type="button" className="back" onClick={goBack}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M12.5 8h-9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             <path d="M7 4 3 8l4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          {t('返回')}
+          {fromPower ? '返回战力模拟' : t('返回')}
         </button>
       ) : null}
       <div className="page-head">
         <div>
           <h1>{t('数据录入')}</h1>
-          <div className="desc">{fromDetail
+          <div className="desc">{single
             ? t('编辑该角色的数据与装备词条；卡片效果在「角色详情」查看')
             : t('选择角色，录入角色数据与装备词条；卡片效果在「角色详情」查看')}</div>
         </div>
@@ -197,8 +197,8 @@ export default function DataEntryPage() {
         </div>
       </div>
 
-      <div className={fromDetail ? 'data-workspace is-single' : 'data-workspace'}>
-        {fromDetail ? null : (
+      <div className={single ? 'data-workspace is-single' : 'data-workspace'}>
+        {single ? null : (
         <aside className="data-picker">
           <label className="data-search">
             <input
@@ -265,6 +265,7 @@ export default function DataEntryPage() {
                 synchroLevel={synchroLevel}
                 onSynchroLevelChange={handleSynchroLevel}
                 classLevel={researchLevels.classLevel}
+                commonLevel={research.common}
                 corporationLevel={researchLevels.corporationLevel}
                 classLabel={character ? labelFor('class', character.class) : ''}
                 corporationLabel={character ? labelFor('corporation', character.corporation) : ''}
@@ -275,6 +276,7 @@ export default function DataEntryPage() {
                 onClearStored={handleClearStored}
                 onRestoreSample={handleRestoreSample}
               />}
+              {fromPower && <button type="button" className="btn btn-primary" onClick={goBack}>返回战力模拟</button>}
             </>
           ) : (
             <div className="empty">

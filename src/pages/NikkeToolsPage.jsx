@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { currentLocale, t } from '../lib/i18n.js'
-import { DEFAULT_NIKKE_TOOL, NIKKE_TOOLS } from '../lib/nikkeTools.js'
+import ToolLauncher from '../components/ToolLauncher.jsx'
+import { NIKKE_TOOLS } from '../lib/nikkeTools.js'
+import { UpgradeLink } from '../lib/upgradeLink.js'
 import '../styles/nikkeTools.css'
 import ResourceIncomePage from './ResourceIncomePage.jsx'
 import { playUiSound } from '../lib/uiSound.js'
@@ -9,6 +11,8 @@ import EmbeddedWebToolPage from './EmbeddedWebToolPage.jsx'
 const StoryReaderPage = lazy(() => import('./StoryReaderPage.jsx'))
 const DamageSimulatorPage = lazy(() => import('./DamageSimulatorPage.jsx'))
 const SynchroPlannerPage = lazy(() => import('./SynchroPlannerPage.jsx'))
+const LiveRerollPage = lazy(() => import('./LiveRerollPage.jsx'))
+const CombatPowerPage = lazy(() => import('./CombatPowerPage.jsx'))
 import RerollEquipmentImportDialog from '../components/RerollEquipmentImportDialog.jsx'
 
 const READY_TOOLS = NIKKE_TOOLS.filter(tool => tool.status === 'ready')
@@ -98,7 +102,7 @@ function ToolFrame({ tool, active }) {
   useEffect(() => { if (loaded) setFailed(false) }, [loaded])
 
   return (
-    <section className="nikke-tool-panel" hidden={!active} role="tabpanel" id={`panel-${tool.id}`} aria-labelledby={`tab-${tool.id}`}>
+    <section className="nikke-tool-panel" hidden={!active} aria-label={tool.name} id={`panel-${tool.id}`}>
       {!loaded && !failed && <div className="tools-status" role="status">{t('正在加载{tool}…', { tool:t(tool.name) })}</div>}
       {failed && <div className="tools-status tools-error" role="alert">
         {t('计算器未能正常加载，请重试。')}
@@ -113,64 +117,38 @@ function ToolFrame({ tool, active }) {
 
 
 export default function NikkeToolsPage() {
-  const toolTabs = useRef(null)
-  const [selected, setSelected] = useState(() => {
-    const saved = localStorage.getItem('nikke-photos/last-tool')
-    return TOOLS_BY_ID.has(saved) ? saved : DEFAULT_NIKKE_TOOL.id
-  })
-  const [visited, setVisited] = useState(() => [selected])
+  const [selected, setSelected] = useState(null)
+  const [visited, setVisited] = useState([])
+  const [linkedLevels, setLinkedLevels] = useState(null)
   const [pinnedIds, setPinnedIds] = useState(loadPinnedToolIds)
-  const pinnedSet = new Set(pinnedIds)
-  const orderedTools = [
-    ...pinnedIds.map(id => TOOLS_BY_ID.get(id)),
-    ...READY_TOOLS.filter(tool => !pinnedSet.has(tool.id)),
-  ]
-
   useEffect(() => {
-    localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(pinnedIds))
+    if (pinnedIds.length) localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(pinnedIds))
+    else localStorage.removeItem(PINNED_TOOLS_KEY)
   }, [pinnedIds])
 
-  useEffect(() => {
-    const tabs = toolTabs.current
-    const scrollWithWheel = event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? tabs.clientWidth : 1
-      const maxScroll = tabs.scrollWidth - tabs.clientWidth
-      const next = Math.max(0, Math.min(maxScroll, tabs.scrollLeft + event.deltaY * unit))
-      if (next === tabs.scrollLeft) return
-      event.preventDefault()
-      tabs.scrollLeft = next
-    }
-    tabs.addEventListener('wheel', scrollWithWheel, { passive: false })
-    return () => tabs.removeEventListener('wheel', scrollWithWheel)
-  }, [])
-
-  const togglePin = id => setPinnedIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])
-  const select = (id) => {
-    setVisited(value => value.includes(id) ? value : [...value, id])
+  const select = (id, levels = null) => {
+    setLinkedLevels(levels)
+    if (id) setVisited(value => value.includes(id) ? value : [...value, id])
     setSelected(id)
-    localStorage.setItem('nikke-photos/last-tool', id)
   }
   return <main className="nikke-tools-page" aria-label={t('妮姬工具')}>
-    <nav ref={toolTabs} className="tools-switcher" role="tablist" aria-label={t('工具切换')}>
-      {orderedTools.map(tool => {
-        const pinned = pinnedSet.has(tool.id)
-        return <div key={tool.id} className="tool-tab" role="presentation">
-          <button className="tool-tab-label" type="button" role="tab" id={`tab-${tool.id}`} aria-controls={`panel-${tool.id}`}
-            aria-selected={selected === tool.id} onClick={() => select(tool.id)}>
-            {tool.subtitle ? <><span>{t(tool.label)}</span><small>{t(tool.subtitle)}</small></> : t(tool.name)}
-          </button>
-          <button className="tool-tab-pin" type="button" aria-pressed={pinned} aria-label={t('置顶「{tool}」', { tool: t(tool.name) })}
-            title={pinned ? t('取消置顶') : t('置顶')} onClick={() => togglePin(tool.id)}>
-            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M16 3v6l3 3v2H5v-2l3-3V3zM12 14v6" />
-            </svg>
-          </button>
-        </div>
+    <ToolLauncher tools={TOOLS_BY_ID} selected={selected} select={select} pinnedIds={pinnedIds} setPinnedIds={setPinnedIds} />
+    <UpgradeLink.Provider value={{ selected, select, linkedLevels }}>
+      {NIKKE_TOOLS.filter(tool => visited.includes(tool.id)).map(tool => {
+        const active = selected === tool.id
+        if (tool.entry) return <ToolFrame key={tool.id} tool={tool} active={active} />
+        return <section key={tool.id} hidden={!active} className="nikke-tool-panel" aria-label={tool.name} id={`panel-${tool.id}`}>
+          <Suspense fallback={<div className="tools-status">正在加载{tool.name}…</div>}>
+            {tool.kind === 'live-reroll' && <LiveRerollPage active={active} />}
+            {tool.kind === 'power' && <CombatPowerPage />}
+            {tool.kind === 'synchro' && <SynchroPlannerPage />}
+            {tool.kind === 'web' && <EmbeddedWebToolPage active={active} tool={tool} />}
+            {tool.kind === 'story' && <StoryReaderPage active={active} />}
+            {tool.kind === 'damage' && <DamageSimulatorPage />}
+            {tool.kind === 'native' && <ResourceIncomePage />}
+          </Suspense>
+        </section>
       })}
-    </nav>
-    {NIKKE_TOOLS.filter(tool => visited.includes(tool.id)).map(tool =>
-      ['native','damage','story','web','synchro'].includes(tool.kind) ? <section key={tool.id} hidden={selected !== tool.id} className="nikke-tool-panel" role="tabpanel" id={`panel-${tool.id}`} aria-labelledby={`tab-${tool.id}`}>{tool.kind==='synchro'?<Suspense fallback={<div className="tools-status">正在加载升级计算…</div>}><SynchroPlannerPage/></Suspense>:tool.kind==='web'?<EmbeddedWebToolPage active={selected === tool.id} tool={tool}/>:tool.kind==='story'?<Suspense fallback={<div className="tools-status">正在加载主线剧情…</div>}><StoryReaderPage active={selected === tool.id}/></Suspense>:tool.kind==='damage'?<Suspense fallback={<div className="tools-status">正在加载编队伤害模拟…</div>}><DamageSimulatorPage/></Suspense>:<ResourceIncomePage />}</section> : <ToolFrame key={tool.id} tool={tool} active={selected === tool.id} />)}
+    </UpgradeLink.Provider>
   </main>
 }

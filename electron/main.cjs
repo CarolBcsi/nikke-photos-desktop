@@ -165,6 +165,8 @@ app.whenReady().then(async () => {
   mainWindow.on('closed', () => blablaService.dispose());
   app.on('before-quit', () => blablaService.dispose());
   presentSources=require('./source-picker.cjs').createSourcePicker({ipcMain,web:mainWindow.webContents,requireSender:requireResourceSender});
+  require('./live-reroll.cjs').register({ window: mainWindow, requireSender: requireResourceSender,
+    project: app.isPackaged ? path.join(process.resourcesPath, 'automation-app') : project, cacheRoot })
   require('./maanikke.cjs').register({ipcMain,requireSender:requireResourceSender,project:app.isPackaged?path.join(process.resourcesPath,'automation-app'):project,cacheRoot,app});
   mainWindow.webContents.setWindowOpenHandler(({url})=>{if(url==='https://space.bilibili.com/1753455535')require('electron').shell.openExternal(url).catch(error=>log('Author link: '+error.message));return {action:'deny'};});
   mainWindow.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('nikke://app/')) event.preventDefault();});

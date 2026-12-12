@@ -1,5 +1,6 @@
 import {AFFIX_TIER_VALUES,FUNCTION_LABELS} from '../data/affixTiers.js'
-import {equipmentIssue} from './equipmentRules.js'
+import {equipmentIssue,equipmentMeta} from './equipmentRules.js'
+import {isInRange} from './fieldRanges.js'
 import {characterNameForCode} from './roster.js'
 export const COLLECTION_SLOTS=[['head','头部'],['chest','胸甲'],['hands','手部'],['legs','腿部']]
 export function rowFunction(row){return row?.functionType||Object.keys(FUNCTION_LABELS).find(k=>FUNCTION_LABELS[k]===row?.name)||''}
@@ -22,10 +23,10 @@ export function mergedEquipment(original,captured,slot,index){
 }
 // Complete numeric candidates may save directly; missing data preserves local values.
 export function collectionPatch(characters,draft,codes){
- const result={characters:{...characters},nameCodes:[],writtenRows:0,emptyRows:0,preservedRows:0,candidateRows:0}
+ const result={characters:{...characters},nameCodes:[],writtenRows:0,emptyRows:0,preservedRows:0,candidateRows:0,writtenLevels:0}
  for(const code of [...new Set(codes)]){
   const captured=draft[code];if(captured?.status!=='complete')continue
-  const original=characters[code]||{},equipments=[];let changed=false
+  const original=characters[code]||{},equipments=[];let changed=false,meta
   COLLECTION_SLOTS.forEach(([slot,title],index)=>{
    const merged=mergedEquipment(original,captured,slot,index)
    if(merged.issue){
@@ -33,9 +34,17 @@ export function collectionPatch(characters,draft,codes){
     throw Error(`${name} · ${title}：${merged.issue}。这是与档案原值合并后的检查：${details}`)
    }
    equipments[index]=merged.changed?merged.lines:original.equipments?.[index]??[];changed||=merged.changed
+   const item=captured.equipment?.[slot]
+   if(['overload','non_overload'].includes(item?.classification)&&isInRange('equipmentLevel',item.level)){
+    meta??=Array.from({length:4},(_,i)=>original.equipmentMeta?.[i]??null)
+    const old=meta[index]
+    const tier=item.classification==='overload'?'T10':old?.tier==='T10'||old?.tier==='none'?null:old?.tier
+    meta[index]=equipmentMeta(tier,item.level,old?.matched)
+    result.writtenLevels++
+   }
    for(const row of merged.rows){if(!row.changed)result.preservedRows++;else if(row.line){result.writtenRows++;if(row.candidate)result.candidateRows++}else result.emptyRows++}
   })
-  if(changed){result.characters[code]={...original,equipments,updatedAt:new Date().toISOString()};result.nameCodes.push(code)}
+  if(changed||meta){result.characters[code]={...original,...(changed?{equipments}:{}),...(meta?{equipmentMeta:meta}:{}),updatedAt:new Date().toISOString()};result.nameCodes.push(code)}
  }
  return result
 }

@@ -42,6 +42,12 @@ export default function App() {
   useSyncExternalStore(subscribeCustomNikkes, getCustomNikkeRevision)
   const navigate = useNavigate()
   const location = useLocation()
+  // 从战力模拟补录时保留当前编队的临时调整、展开状态和工具内滚动位置。
+  const editingPower = location.pathname === '/data' && location.state?.from === 'combat-power'
+  const toolsPage = <>
+    <div hidden={editingPower}><NikkeToolsPage /></div>
+    {editingPower && <DataEntryPage />}
+  </>
   // 进页面时按版本号判断要不要弹「版本更新」（只在挂载时判断一次）
   const [showUpdate, setShowUpdate] = useState(() => shouldShowUpdateNotice())
   /** 拖放进来的文件识别结果；非空时按 kind 弹对应的确认框 */
@@ -80,7 +86,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<CharacterListPage />} />
         <Route path="/character/:code" element={<CharacterPage />} />
-        <Route path="/data" element={<DataEntryPage />} />
+        <Route path="/data" element={editingPower ? toolsPage : <DataEntryPage />} />
         <Route path="/custom-nikke/new" element={<CustomNikkePage />} />
         <Route path="/my-nikke" element={<MyNikkePage />} />
         <Route path="/my" element={<MyPage />} />
@@ -90,7 +96,7 @@ export default function App() {
         <Route path="/schemes" element={<SchemesPage />} />
         <Route path="/bot-share" element={<BotSharePage />} />
         <Route path="/stats" element={<StatsPage />} />
-        <Route path="/tools" element={<NikkeToolsPage />} />
+        <Route path="/tools" element={toolsPage} />
         <Route path="/recruitment" element={<Suspense fallback={<main className="page">正在加载招募模拟…</main>}><RecruitmentPage /></Suspense>} />
         <Route path="/automation-lab" element={<Navigate to="/equipment-collection" replace />} />
         <Route path="/automation-diagnostics" element={<MaaNikkeLabPage />} />

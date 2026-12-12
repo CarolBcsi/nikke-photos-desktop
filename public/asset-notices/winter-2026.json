@@ -1,0 +1,60 @@
+{
+  "verifiedOn": "2026-12-12",
+  "characterMap": "https://sg-tools-cdn.blablalink.com/kx-19/bc64a706accd3c7ec1f9a9f2afd8f1bc.json",
+  "skillMap": "https://sg-tools-cdn.blablalink.com/pv-80/4c2e6af2b69d78bafbf1aa4f0c267adc.json",
+  "characters": [
+    {
+      "name": "布蕾德：圣诞蛋糕 / Bready: Santa Stollen",
+      "nameCode": "5189",
+      "resourceId": "522",
+      "roleData": {
+        "zh-tw": "https://sg-tools-cdn.blablalink.com/sr-77/220af5d20ed128f17307fe57f6a28baa.json",
+        "en": "https://sg-tools-cdn.blablalink.com/up-23/d3a936b75ed9e1d16f97485dcb783c40.json"
+      },
+      "images": [
+        {
+          "file": "avatars/si_c522_00_s.webp",
+          "url": "https://sg-tools-cdn.blablalink.com/oo-47/fp-45/3b11379893b3353f749778e76058184c.webp",
+          "sha256": "7cedc42e06bf3ae0d33e80533631083ac3800b2751f3e9606bc0a979619bf536"
+        },
+        {
+          "file": "ui-assets/nikke/character-artwork/c522.webp",
+          "url": "https://sg-tools-cdn.blablalink.com/um-69/ko-60/dcd878e60b28753433d5a81c9bd64cd9.webp",
+          "sha256": "5f0e9a836bfe3da00078b1f5a661c1b60856cef5bbc85f35d232c0f5dd4a768f"
+        },
+        {
+          "file": "ui-assets/nikke/skill-icons/burst/c522.webp",
+          "url": "https://sg-tools-cdn.blablalink.com/ys-25/ez-26/ir-85/3f503543be3057bf5ad6a6eae99f48e9.webp",
+          "sha256": "1dc04889ab32757652687d2ee6811032d885e966c1add1d557ad3e9426a2e2fe"
+        }
+      ]
+    },
+    {
+      "name": "基里：眼花鲁道夫 / Quiry: Blind Rudolph",
+      "nameCode": "5190",
+      "resourceId": "34",
+      "roleData": {
+        "zh-tw": "https://sg-tools-cdn.blablalink.com/st-06/a6c5c00b95fbc81263ee9c3eb3b09afc.json",
+        "en": "https://sg-tools-cdn.blablalink.com/tj-58/44b0b70372e3c27b3faac5d96d89e92c.json"
+      },
+      "images": [
+        {
+          "file": "avatars/si_c034_00_s.webp",
+          "url": "https://sg-tools-cdn.blablalink.com/ov-57/zv-01/12c1e8583646afa58aa461d3eeef4b02.webp",
+          "sha256": "92aa1eb47b824f49a7090b261b1397e91e6f6467f7062dacdf88f45f4ee4cd22"
+        },
+        {
+          "file": "ui-assets/nikke/character-artwork/c034.webp",
+          "url": "https://sg-tools-cdn.blablalink.com/nt-13/vy-37/06e45f23dfc2315b767f4c1c6d6d6d54.webp",
+          "sha256": "810491f9ca6b55fa7d2ab2e2c28627d62368d4db7a23d57c41b7991212bafe53"
+        },
+        {
+          "file": "ui-assets/nikke/skill-icons/burst/c034.webp",
+          "url": "https://sg-tools-cdn.blablalink.com/zx-52/tf-25/qe-51/e3a95cca34f7c8dfb0167d9edc8dc55d.webp",
+          "sha256": "f6dc26e69270363ae31c8f020f7e84707015ad1d6ccc69a1035249fe8c732dcb"
+        }
+      ]
+    }
+  ],
+  "rights": "游戏素材权利归 SHIFT UP、PROXIMA BETA 及相关权利人。公开再分发许可待核实。"
+}

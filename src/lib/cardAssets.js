@@ -67,6 +67,15 @@ export const overloadIconAsset = (className, slotKey) => {
   return family ? cardAsset(`equipment/overload/${family}-${slotKey}.png`) : ''
 }
 
+export function standardEquipmentIcon(className, slot, tier) {
+  const role = CLASS_ASSET[className]
+  if (!role) return ''
+  // The local equipment catalog shares one icon per pair of tiers below T9.
+  const part = ['head', 'body', 'arm', 'leg'][slot]
+  const art = tier === 'T9' ? '9_1' : 2 * Math.ceil(Number(tier.slice(1)) / 2) - 1
+  return cardAsset(`equipment/standard/icn_equipment_${part}_${role}_t${art}.png`)
+}
+
 export const cubeIconAsset = (resourceId) =>
   (resourceId ? cardAsset(`cubes/ie_${resourceId}.png`) : '')
 

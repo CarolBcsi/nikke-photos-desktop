@@ -19,6 +19,9 @@ rabbit='5151'
 before_unlock=datetime.fromisoformat(definition['unlockAt'][rabbit])-timedelta(seconds=1)
 base_ade,=load_collection_roster(project,[ade['nameCode']],before_unlock)
 assert rabbit in [c['nameCode'] for c in base_ade['searchAlternatives']]
+mihara, chain = load_collection_roster(project, ['3006', '5138'])
+assert chain['nameCn'] == '米哈拉：羁绊锁链'
+assert chain['nameCode'] in [c['nameCode'] for c in mihara['searchAlternatives']]
 assert [c['nameCode'] for c in load_collection_roster(project, codes, last_release)] == codes
 for code, date in definition['unlockAt'].items():
     at = datetime.fromisoformat(date)

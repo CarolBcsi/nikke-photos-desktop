@@ -1,4 +1,4 @@
-import { DAMAGE_CATALOG, DAMAGE_STATS, buildDamageRequest, entryFor } from './damageSimulator.js'
+import { DAMAGE_CATALOG, canReadDamageEngine, DAMAGE_STATS, buildDamageRequest, entryFor } from './damageSimulator.js'
 import {createTeamGrowthCandidates, validateGrowthCandidate, describeGrowth} from './damageGrowth.js'
 import {cubeSearchCandidates, operationSearchCandidates, validateRandomExperiment} from './damageExperiments.js'
 import { validateSoloRaidResult } from './soloRaid.js'
@@ -153,7 +153,7 @@ export async function runComparison(input, {simulate, signal, onProgress = () =>
 export function parseComparisonFile(text) {
   if (typeof text !== 'string' || text.length > 5e6) throw Error('比较方案不得超过5 MB')
   const file = JSON.parse(text)
-  if (file.format !== 'nikke-damage-comparison' || file.version !== 1 || file.engine !== DAMAGE_CATALOG.commit) throw Error('比较文件格式或引擎版本不匹配')
+  if (file.format !== 'nikke-damage-comparison' || file.version !== 1 || !canReadDamageEngine(file.engine)) throw Error('比较文件格式或引擎版本不匹配')
   return validateComparison(file.workspace)
 }
 

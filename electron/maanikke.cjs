@@ -1,7 +1,7 @@
 // Ordinary worker RPC stays read-only for games. One explicit UAC navigation operation is handled separately.
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
-const COMMANDS=new Set(['initialize','windows','connect','capture','analyze','inputTest']);
-function createService({project,cacheRoot,screenshotStore=null}){
+const COMMANDS=new Set(['initialize','windows','connect','capture','analyze','inputTest','researchOcr']);
+function createService({project,cacheRoot,screenshotStore=null,reroll=false}){
  const cache=path.join(cacheRoot,'maanikke');fs.mkdirSync(cache,{recursive:true});
  const python=require('./automation-paths.cjs').pythonForProject(project);
  let child=null,pending=null,seq=0,buffer='',lines=[];
@@ -46,7 +46,7 @@ function createService({project,cacheRoot,screenshotStore=null}){
     if(!line.startsWith('@@PHOTOS@@')){if(line)record(line);continue;}
     try{const response=JSON.parse(line.slice(10));
      if(pending&&response.id===pending.id){const done=pending;pending=null;clearTimeout(done.timer);
-      record(done.command+(response.ok?' completed':' failed: '+response.error));
+      if(done.command!=='rerollSample'||!response.ok)record(done.command+(response.ok?' completed':' failed: '+response.error));
       if(response.ok){try{remember(response.result);done.resolve(response.result)}catch(error){done.reject(error)}}else{finishScreenshots(true);done.reject(Error(response.error));}}
     }catch(error){record('Malformed worker response: '+error.message);void terminate();}
    }
@@ -58,7 +58,8 @@ function createService({project,cacheRoot,screenshotStore=null}){
  }
  async function request(command,args={}){
   if(process.env.NIKKE_CAPTURE_POLICY==='printwindow-only'&&command==='inputTest')throw Error('备用专用测试已禁用使用FramePool的旧输入实验');
-  if(!COMMANDS.has(command))throw Error('Unsupported MaaNikke command');
+  if(!COMMANDS.has(command) && !(reroll && command==='rerollSample'))throw Error('Unsupported MaaNikke command');
+  if(command==='researchOcr'&&(typeof args?.png!=='string'||args.png.length>48*1024*1024||!args.png.startsWith('iVBORw0KGgo')))throw Error('研究截图无效或过大');
   if(pending)throw Error('已有操作正在进行，请等待或停止');
   if(command==='connect'&&(!args||!/^\d{1,20}$/.test(args.hwnd)))throw Error('Invalid window identifier');
   start();
@@ -66,7 +67,8 @@ function createService({project,cacheRoot,screenshotStore=null}){
    const id=++seq;
    const timer=setTimeout(()=>{record(command+' timeout');void terminate();},command==='inputTest'?45000:60000);
    pending={id,command,resolve,reject,timer};
-   child.stdin.write(JSON.stringify({id,command,args:command==='connect'?{hwnd:args.hwnd}:{}})+'\n');
+   const payload=command==='connect'?{hwnd:args.hwnd}:command==='researchOcr'?{png:args.png}:{};
+   child.stdin.write(JSON.stringify({id,command,args:payload})+'\n');
   });
  }
  return {request,stop:()=>terminate(false),logs:()=>({running:!!child,busy:pending?.command||null,lines:[...lines],cache})};
@@ -91,15 +93,34 @@ function register({ipcMain,requireSender,project,cacheRoot,app}){
   }
   throw Error('Unsupported screenshot command');
  });
+ let researchTask=null;
+ function cancelAdmin(){
+  if(researchTask)researchTask.canceled=true;
+  admin.cancel();
+ }
  ipcMain.handle('maanikke:request',async(event,command,args)=>{
   requireSender(event);
+  if(command==='cancelResearch'){if(researchTask)cancelAdmin();return;}
   if(command==='collectionStatus')return collection.status();
   if(command==='collectionPause')return collection.pause();
   if(command==='collectionCancel'){collection.cancel();return collection.status();}
   if(command==='collectionPreferences')return collection.preferences(args);
   if(command==='collectionEditRow')return collection.editRow(args);
+  if(command==='collectionEditLevel')return collection.editLevel(args);
   if(command==='collectionReviewDone')return collection.reviewDone(args);
   if(command==='collectionArchiveReceipt')return collection.archiveReceipt(args);
+  if(researchTask)throw Error('循环室采集正在进行');
+  if(command==='adminResearch'){
+   if(admin.logs().active||collection.active())throw Error('已有自动化任务正在进行');
+   researchTask={canceled:false};
+   try{
+    const {windows}=await service.request('windows');
+    if(windows.length!==1)throw Error('请只打开一个国服游戏窗口');
+    await service.stop();
+    if(researchTask.canceled)return {canceled:true};
+    return await admin.request(windows[0],{research:true});
+   }finally{researchTask=null;}
+  }
   if(command==='prepareGame'){
    if(collection.active()||admin.logs().active)throw Error('任务运行中，请结束后再连接');
    await service.request('initialize');const found=await service.request('windows');
@@ -126,9 +147,9 @@ function register({ipcMain,requireSender,project,cacheRoot,app}){
   return service.request(command,args);
  });
  ipcMain.handle('maanikke:logs',event=>{requireSender(event);const normal=service.logs(),elevated=admin.logs();return {...normal,adminActive:elevated.active,collectionActive:collection.active(),lines:[...normal.lines,...elevated.lines,...(collection.status().logs||[])]}});
- ipcMain.handle('maanikke:stop',event=>{requireSender(event);admin.cancel();collection.cancel();return service.stop()});
+ ipcMain.handle('maanikke:stop',event=>{requireSender(event);cancelAdmin();collection.cancel();return service.stop()});
  let quitting=false;
- app.on('before-quit',event=>{if(quitting)return;event.preventDefault();quitting=true;admin.cancel();collection.cancel();Promise.all([service.stop(),Promise.race([collection.wait(),new Promise(resolve=>setTimeout(resolve,2500))])]).finally(()=>{try{if(!collection.active())collection.clearSession()}finally{app.quit()}});});
+ app.on('before-quit',event=>{if(quitting)return;event.preventDefault();quitting=true;cancelAdmin();collection.cancel();Promise.all([service.stop(),Promise.race([collection.wait(),new Promise(resolve=>setTimeout(resolve,2500))])]).finally(()=>{try{if(!collection.active())collection.clearSession()}finally{app.quit()}});});
  return service;
 }
 module.exports={createService,register,COMMANDS};

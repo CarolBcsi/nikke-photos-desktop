@@ -51,6 +51,15 @@ export function decodePlanner(text) {
   return value
 }
 
+export function readPlannerDraft() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    return { form: stored === null ? null : decodePlanner(stored), error: '' }
+  } catch (error) {
+    return { form: null, error: '无法恢复升级规划草稿：' + error.message }
+  }
+}
+
 export function parsePlanner(form) {
   const errors = []
   function number(value, name, min, max, integer = true) {
@@ -137,8 +146,12 @@ export function chooseBoxes(counts, neededHours, policy = 'fewest') {
   return best
 }
 
+export function availableBoxes(counts, reserve) {
+  return reserve ? counts.map(count => Math.max(0, count - 1)) : counts
+}
+
 export function openingPlan(counts, cash, cost, rate, reserve, policy) {
-  const available = counts.map(count => Math.max(0, count - (reserve ? 1 : 0)))
+  const available = availableBoxes(counts, reserve)
   const needed = Math.max(0, cost - cash)
   const neededHours = Math.ceil(cents(needed) / cents(rate))
   const plan = chooseBoxes(available, neededHours, policy)
@@ -160,7 +173,8 @@ export function allocateChoices(required, monthly, choice) {
   if (sum(remainder) <= choice) for (let i = 0; i < 3; i++) {
     if (m[i] > 0 && required[i] % 10 === 1 && remainder[i] === 0 && sum(remainder) < choice) { m[i]--; remainder[i] = 1 }
   }
-  return { feasible: sum(remainder) <= choice, monthly: m, choice: remainder }
+  const hours = m.map((count, i) => (count * 10 + remainder[i]) * (i === 0 ? 3 : 1))
+  return { feasible: sum(remainder) <= choice, monthly: m, choice: remainder, hours }
 }
 
 export function specialPlan(current, totals, rates, monthly, choice) {
@@ -173,9 +187,8 @@ export function specialPlan(current, totals, rates, monthly, choice) {
     else high = mid - 1
   }
   const allocation = at(low)
-  const hours = rates.map((_, i) => (allocation.monthly[i] * 10 + allocation.choice[i]) * (i === 0 ? 3 : 1))
-  return { level: low, ...allocation, hours, leftMonthly: monthly - sum(allocation.monthly), leftChoice: choice - sum(allocation.choice),
-    reach: totals.map((value, i) => reachLevel(current, clean(value + hours[i] * rates[i]), i)) }
+  return { level: low, ...allocation, leftMonthly: monthly - sum(allocation.monthly), leftChoice: choice - sum(allocation.choice),
+    reach: totals.map((value, i) => reachLevel(current, clean(value + allocation.hours[i] * rates[i]), i)) }
 }
 
 export function analyzePlanner(input) {

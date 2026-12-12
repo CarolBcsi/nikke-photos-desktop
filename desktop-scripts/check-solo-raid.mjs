@@ -48,6 +48,11 @@ assert.throws(()=>prepareSoloRaidQueue(broken),/等级/)
 const workspace={version:1,raid:source,records:[{...complete,id:'saved-1',createdAt:new Date().toISOString()}]}
 const original=JSON.stringify(workspace),storage={getItem:key=>key===SOLO_RAID_KEY?original:null}
 assert.equal(readSoloRaidWorkspace(storage).records.length,1)
+const history=clone(workspace)
+for(const item of history.records[0].results)item.result.evaluator.commit='67835ca3033a95482749ea2db35a8ee2a0856a92'
+assert.equal(readSoloRaidWorkspace({getItem:()=>JSON.stringify(history)}).records.length,1)
+history.records[0].results[0].result.evaluator.commit=DAMAGE_CATALOG.commit
+assert.equal(readSoloRaidWorkspace({getItem:()=>JSON.stringify(history)}).records.length,0)
 const selectedInput=clone(incomplete),single=await runSoloRaidBatch(selectedInput,{teamId:'team-1',simulate:async d=>mock(d)})
 const singleRecord={version:1,raid:selectedInput,records:[{...single,id:'selected',createdAt:new Date().toISOString()}]}
 assert.equal(readSoloRaidWorkspace({getItem:()=>JSON.stringify(singleRecord)}).records.length,1,'selected-team record survives unrelated incomplete team')

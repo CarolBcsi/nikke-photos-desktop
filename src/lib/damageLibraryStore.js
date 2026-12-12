@@ -89,12 +89,12 @@ export async function getDamageLibraryItem(id) {
     const [metadata,data] = await Promise.all([requestValue(stores.entries.get(id)),requestValue(stores.payloads.get(id))])
     if (!metadata || !data) throw Error('方案或记录已不存在')
     validateLibraryMetadata(metadata)
-    if (metadata.engine !== DAMAGE_CATALOG.commit) throw Error('此条目的计算核心版本与当前版本不一致')
-    return {...metadata,payload:validateLibraryPayload(metadata.kind,data.payload)}
+    return {...metadata,payload:validateLibraryPayload(metadata.kind,data.payload,metadata.engine)}
   })
 }
 export async function saveDamageLibraryItem(input) {
-  const payload = validateLibraryPayload(input.kind,input.payload)
+  const engine = input.engine ?? DAMAGE_CATALOG.commit
+  const payload = validateLibraryPayload(input.kind,input.payload,engine)
   const fields = metadataFields(input)
   const id = input.id || crypto.randomUUID()
   return transaction('readwrite',async stores => {
@@ -105,7 +105,7 @@ export async function saveDamageLibraryItem(input) {
       if (existing.kind !== input.kind) throw Error('不能覆盖不同类型的方案')
     } else if (existing) throw Error('方案编号冲突，请重试')
     const now = new Date().toISOString()
-    const metadata = {id,kind:input.kind,...fields,version:1,engine:DAMAGE_CATALOG.commit,
+    const metadata = {id,kind:input.kind,...fields,version:1,engine,
       createdAt:existing?.createdAt || now,updatedAt:now,revision:(existing?.revision || 0)+1,summary:librarySummary(input.kind,payload)}
     stores.payloads.put({id,payload})
     stores.entries.put(metadata)

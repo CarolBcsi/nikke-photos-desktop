@@ -6,12 +6,14 @@ import {
   dollAssetForWeapon,
   metaAsset,
   overloadIconAsset,
+  standardEquipmentIcon,
   rarityAsset,
   starAsset,
   coreFrameAsset,
 } from './cardAssets.js'
 import { FUNCTION_LABELS } from '../data/affixTiers.js'
 import { tData } from './i18n.js'
+import { equipmentAt } from './equipmentRules.js'
 
 export { FUNCTION_LABELS }
 
@@ -94,18 +96,19 @@ export function summarizeAffixes(equipments, limit = 3) {
     .map((item) => ({ ...item, totalValue: item.completeValue ? item.valueHundredths / 100 : null }))
 }
 
-/** 四件装备一律按“过载 T10”展示（本工具只处理改造装备，类型不可选；旧档案中的类型字段忽略） */
-function resolveEquipmentDisplays(character) {
-  const className = character.class || ''
-  return Array.from({ length: 4 }, (_, slotIndex) => ({
-    state: 'known',
-    icon: overloadIconAsset(className, SLOT_KEYS[slotIndex]),
-    tier: 'T10',
-    isOverload: true,
-    className,
-    manufacturer: '',
-    label: tData(`${SLOT_LABELS[slotIndex]} · T10`),
-  }))
+export function resolveEquipmentDisplays(character, record) {
+  return SLOT_KEYS.map((key, i) => {
+    const item = equipmentAt(record, i)
+    const empty = item?.tier === 'none'
+    const tier = empty ? '' : item?.tier
+    // Keep the existing artwork for older records without a tier. Never write this display choice into the profile.
+    const isOverload = !empty && (!tier || tier === 'T10')
+    const className = empty ? '' : character.class
+    const icon = isOverload ? overloadIconAsset(className, key) : empty ? '' : standardEquipmentIcon(className, i, tier)
+    const enhancement = item?.level == null ? '' : '+' + item.level
+    const label = [SLOT_LABELS[i], empty ? '未装备' : tier, enhancement].filter(Boolean).join(' · ')
+    return { state: empty ? 'empty' : 'known', icon, tier, enhancement, isOverload, className, label: tData(label) }
+  })
 }
 
 /** 组装卡片展示模型；record 为角色档案（缺省时所有数值显示为 —）
@@ -165,7 +168,7 @@ export function buildCardData(character, record, options = {}) {
     corporation: character.corporation,
     weaponType: character.weapon_type,
     equipments,
-    equipmentDisplays: resolveEquipmentDisplays(character),
+    equipmentDisplays: resolveEquipmentDisplays(character, data),
     topAffixes: summarizeAffixes(equipments, 3),
     starAsset: starAsset,
     coreFrameAsset,

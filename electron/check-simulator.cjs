@@ -7,7 +7,7 @@ module.exports=async function checkSimulator(window,cacheRoot){
   const parent=web.mainFrame,calculator=web.mainFrame.frames.find(f=>f.url.includes('/equipment-reroll/index.html'));
   const hostBefore=await web.executeJavaScript('JSON.stringify({...localStorage})');
   const calcBefore=await calculator.executeJavaScript('JSON.stringify({...localStorage})');
-  assert.equal(await parent.executeJavaScript("document.querySelector('#tab-equipment-reroll').getAttribute('aria-selected')"),'true');
+  assert.equal(await parent.executeJavaScript("document.querySelector('#tab-equipment-reroll').getAttribute('aria-current')"),'page');
   await parent.executeJavaScript("document.querySelector('#tab-equipment-simulator').click()");
   let frame=await until(()=>parent.frames.find(f=>f.url.includes('/simulator/index.html')),'iframe');
   await until(()=>frame.executeJavaScript("!!document.querySelector('.sim-controls')"),'Vue mount');

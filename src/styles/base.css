@@ -1476,6 +1476,21 @@ input {
   font-size: 12.5px;
 }
 
+.equip-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.equip-meta label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
 .affix-row {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 24px;

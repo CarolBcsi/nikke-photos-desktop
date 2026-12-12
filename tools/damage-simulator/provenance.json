@@ -1,15 +1,15 @@
 {
   "repo": "Jgaram/nikke-calc",
-  "commit": "67835ca3033a95482749ea2db35a8ee2a0856a92",
+  "commit": "0b36225a8d647e70c2191b176e46c555d1810302",
   "schemaVersion": 2,
   "pythonVersion": "3.12.10",
   "sources": [
     {
       "Name": "engine",
-      "Sha256": "d9664625efec9cb3991b9ea918185c27fe8f1f0c9a9a87a86bc756d5be8271f6",
-      "Url": "https://codeload.github.com/Jgaram/nikke-calc/zip/67835ca3033a95482749ea2db35a8ee2a0856a92",
-      "Zip": "engine-67835ca.zip",
-      "ExpectedSha256": "d9664625efec9cb3991b9ea918185c27fe8f1f0c9a9a87a86bc756d5be8271f6"
+      "Sha256": "4b38e1a0c38d16b5a88f906c1f3505112c3fc20995055f546ca7491da8a288c5",
+      "Url": "https://codeload.github.com/Jgaram/nikke-calc/zip/0b36225a8d647e70c2191b176e46c555d1810302",
+      "Zip": "engine-0b36225.zip",
+      "ExpectedSha256": "4b38e1a0c38d16b5a88f906c1f3505112c3fc20995055f546ca7491da8a288c5"
     },
     {
       "Name": "python",

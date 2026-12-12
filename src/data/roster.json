@@ -1,6 +1,6 @@
 {
-  "revision": "2026-11-23",
-  "generatedAt": "2026-11-23T01:12:56.122Z",
+  "revision": "2026-12-12",
+  "generatedAt": "2026-12-12T05:11:04.592Z",
   "sources": {
     "roster": "NIKKE Helper character-assets.json",
     "directory": "NIKKE Helper nikke-directory.json",
@@ -14,13 +14,13 @@
     "sourceGeneratedAt": "2026-09-01"
   },
   "counts": {
-    "characters": 209,
+    "characters": 211,
     "cnAvailable": 143,
     "collectible": 21,
     "collectibleCn": 12,
     "overSpec": 7,
     "chinaExclusive": 2,
-    "artworks": 391
+    "artworks": 393
   },
   "taxonomy": {
     "filters": [
@@ -8071,6 +8071,76 @@
       "use_burst_skill": "Step1",
       "corporation": "ELYSION",
       "weapon_type": "SR",
+      "original_rare": "SSR",
+      "chinaExclusive": false,
+      "cnAvailable": false,
+      "collectible": false,
+      "collectibleCn": false,
+      "favoriteItem": null,
+      "overSpec": false
+    },
+    {
+      "nameCode": "5189",
+      "resourceId": "522",
+      "nameCn": "布蕾德：圣诞蛋糕",
+      "nameEn": "Bready: Santa Stollen",
+      "aliases": [
+        "布蕾德：聖誕蛋糕"
+      ],
+      "pinyin": "bldsddg",
+      "avatar": "avatars/si_c522_00_s.webp",
+      "artworks": [
+        {
+          "id": "default",
+          "label": "默认",
+          "file": "c522.webp"
+        }
+      ],
+      "skillIcons": {
+        "skill1": "ui-assets/nikke/skill-icons/generic/icn_skill_heal_01.png",
+        "skill2": "ui-assets/nikke/skill-icons/generic/icn_skill_atkup_01.png",
+        "burst": "ui-assets/nikke/skill-icons/burst/c522.webp"
+      },
+      "class": "Attacker",
+      "element": "Wind",
+      "use_burst_skill": "Step2",
+      "corporation": "TETRA",
+      "weapon_type": "SR",
+      "original_rare": "SSR",
+      "chinaExclusive": false,
+      "cnAvailable": false,
+      "collectible": false,
+      "collectibleCn": false,
+      "favoriteItem": null,
+      "overSpec": false
+    },
+    {
+      "nameCode": "5190",
+      "resourceId": "34",
+      "nameCn": "基里：眼花鲁道夫",
+      "nameEn": "Quiry: Blind Rudolph",
+      "aliases": [
+        "基里：眼花魯道夫"
+      ],
+      "pinyin": "jlyhldf",
+      "avatar": "avatars/si_c034_00_s.webp",
+      "artworks": [
+        {
+          "id": "default",
+          "label": "默认",
+          "file": "c034.webp"
+        }
+      ],
+      "skillIcons": {
+        "skill1": "ui-assets/nikke/skill-icons/generic/icn_skill_damage_01.png",
+        "skill2": "ui-assets/nikke/skill-icons/generic/icn_skill_atkup_01.png",
+        "burst": "ui-assets/nikke/skill-icons/burst/c034.webp"
+      },
+      "class": "Attacker",
+      "element": "Wind",
+      "use_burst_skill": "Step3",
+      "corporation": "ELYSION",
+      "weapon_type": "MG",
       "original_rare": "SSR",
       "chinaExclusive": false,
       "cnAvailable": false,

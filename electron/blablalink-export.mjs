@@ -48,6 +48,10 @@ function characterEntry(detail, effects, missing) {
     skills:{skill1:take('技能一', detail.skill1_lv), skill2:take('技能二', detail.skill2_lv), burst:take('爆裂技能', detail.ulti_skill_lv)},
     cube:{cubeId:number(detail.harmony_cube_tid), level:number(detail.harmony_cube_lv)},
     favoriteItem:{tid:number(detail.favorite_item_tid), level:number(detail.favorite_item_lv)},
+    equipmentMeta:SLOTS.map(slot => ({
+      tier:number(detail[slot + '_equip_tier']), level:number(detail[slot + '_equip_lv']),
+      corporationType:number(detail[slot + '_equip_corporation_type']),
+    })),
     equipments,
   };
 }
@@ -57,7 +61,7 @@ export function isBlablaDetailsExport(raw) {
 }
 
 export function toBlablaAccountExport(data, {
-  profileName = '', areaId, outpost = data.outpost_info, warnings = [],
+  profileName = '', areaId, outpost = data.outpost_info, warnings = [], levels,
 } = {}) {
   if (!Array.isArray(data.character_details)) throw new Error('BlaBlaLink 角色详情格式有误');
   if (!data.character_details.length) throw new Error('BlaBlaLink 文件里没有角色详情');
@@ -75,6 +79,8 @@ export function toBlablaAccountExport(data, {
   const effects = new Map((Array.isArray(data.state_effects) ? data.state_effects : []).map(effect => [String(effect.id), effect]));
   const missing = new Map();
   const characters = data.character_details.map(detail => characterEntry(detail, effects, missing));
+  // 角色列表给出同步后的实际等级，详情里的 lv 可能仍然是 1。
+  if (levels) for (const item of characters) item.effectiveLevel = number(levels.get(item.nameCode));
   for (const [label, count] of missing) notices.push(label + '有 ' + count + ' 处缺失，请在导入预览中核对。');
 
   return {

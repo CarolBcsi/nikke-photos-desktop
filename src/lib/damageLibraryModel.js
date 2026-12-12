@@ -1,4 +1,4 @@
-import {DAMAGE_CATALOG} from './damageSimulator.js'
+import {DAMAGE_CATALOG, canReadDamageEngine} from './damageSimulator.js'
 import {createSoloRaid, validateSoloRaidDraft, validateSoloRaidResult} from './soloRaid.js'
 import {sampleStatistics} from './damageExperiments.js'
 import {validateComparison} from './damageComparison.js'
@@ -36,7 +36,7 @@ function validateResultDetails(result) {
   }
 }
 
-export function validateComparisonRecord(input) {
+export function validateComparisonRecord(input, engine = DAMAGE_CATALOG.commit) {
   if (!input || !['running','completed','cancelled','failed','interrupted'].includes(input.status)) throw Error('比较记录状态无效')
   const workspace = validateComparison(input.workspace)
   const queue = [{id:'baseline', label:'基准编队', draft:workspace.baseline}, ...workspace.candidates]
@@ -45,7 +45,7 @@ export function validateComparisonRecord(input) {
   const results = input.results.map((item, index) => {
     const expected = queue[index]
     if (item?.id !== expected.id || item.label !== expected.label || JSON.stringify(item.draft) !== JSON.stringify(expected.draft)) throw Error('比较结果与输入快照不一致')
-    validateSoloRaidResult(item.result, expected.draft)
+    validateSoloRaidResult(item.result, expected.draft, engine)
     validateResultDetails(item.result)
     if (item.result.expected !== expected.draft.battle.expected || item.result.seed !== expected.draft.battle.seed) throw Error('比较结果的模式或种子与输入不一致')
     return clone(item)
@@ -57,7 +57,8 @@ export function validateComparisonRecord(input) {
   }
 }
 
-export function validateLibraryPayload(kind, payload) {
+export function validateLibraryPayload(kind, payload, engine = DAMAGE_CATALOG.commit) {
+  if (!canReadDamageEngine(engine)) throw Error('此条目的计算核心版本不受支持')
   if (kind === 'single') {
     if (!payload || typeof payload.name !== 'string' || payload.name.length > 50) throw Error('编队名称须在50字以内')
     const raid = createSoloRaid()
@@ -68,7 +69,7 @@ export function validateLibraryPayload(kind, payload) {
   }
   if (kind === 'raid') return validateSoloRaidDraft(payload)
   if (kind === 'comparison') return validateComparison(payload)
-  if (kind === 'comparison-record') return validateComparisonRecord(payload)
+  if (kind === 'comparison-record') return validateComparisonRecord(payload, engine)
   throw Error('方案类型不受支持')
 }
 
@@ -93,7 +94,7 @@ export function validateLibraryMetadata(item) {
 }
 
 export function validateLibraryBackup(file) {
-  if (!file || file.format !== LIBRARY_FORMAT || file.version !== 1 || file.engine !== DAMAGE_CATALOG.commit) throw Error('备份格式或计算核心版本不匹配')
+  if (!file || file.format !== LIBRARY_FORMAT || file.version !== 1 || !canReadDamageEngine(file.engine)) throw Error('备份格式或计算核心版本不匹配')
   if (!Array.isArray(file.folders) || !Array.isArray(file.items)) throw Error('备份缺少文件夹或条目')
   const folderIds = new Set(), itemIds = new Set(), folderNames = new Set()
   const folders = file.folders.map(folder => {
@@ -105,11 +106,10 @@ export function validateLibraryBackup(file) {
   })
   const items = file.items.map(item => {
     const metadata = validateLibraryMetadata(item)
-    if (metadata.engine !== DAMAGE_CATALOG.commit) throw Error('备份包含其他核心版本的条目')
     if (itemIds.has(item.id)) throw Error('备份条目编号重复')
     if (item.folderId && !folderIds.has(item.folderId)) throw Error('备份条目的文件夹不存在')
     itemIds.add(item.id)
-    const payload = validateLibraryPayload(item.kind, item.payload)
+    const payload = validateLibraryPayload(item.kind, item.payload, metadata.engine)
     return {...metadata, payload, summary:librarySummary(item.kind,payload)}
   })
   return {folders, items}

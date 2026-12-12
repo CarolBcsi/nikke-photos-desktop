@@ -6,7 +6,7 @@
 //   - 范围真源在 fieldRanges.js，本文件只从这里取常量，不再自己写范围字面量
 //   - 读取旧存档时按版本迁移（profileMigrations.js），迁移前留原始副本
 //   - 写入前再过一次 sanitize 作为持久化边界的保险 —— 任何写入路径都跑不掉
-import { FIELD_RANGES, fallbackOf, isOutOfSpec } from './fieldRanges.js'
+import { FIELD_RANGES, fallbackOf, isInRange, isOutOfSpec } from './fieldRanges.js'
 import {
   CURRENT_DATA_VERSION,
   migrateCharacters,
@@ -44,7 +44,7 @@ export const SYNCHRO_MAX = FIELD_RANGES.synchro.max
 export const REMARK_MAX = 200
 export const NAME_MAX = 30
 
-// 研究所等级：存档级共通值（职业研究 + 企业研究两条独立研究线），默认全 1
+// 职业及企业研究沿用默认 1，通用研究缺失时保持未填。
 export const RESEARCH_CLASSES = ['Attacker', 'Defender', 'Supporter']
 export const RESEARCH_CORPORATIONS = ['ELYSION', 'MISSILIS', 'TETRA', 'PILGRIM', 'ABNORMAL']
 export const RESEARCH_MIN = FIELD_RANGES.research.min
@@ -60,6 +60,7 @@ export const defaultResearch = () => ({
 function normalizeResearch(input) {
   const table = defaultResearch()
   if (!input || typeof input !== 'object') return table
+  if (isInRange('research', input.common)) table.common = input.common
   for (const key of RESEARCH_CLASSES) {
     const value = Number(input.class?.[key])
     if (Number.isFinite(value)) table.class[key] = Math.trunc(value)

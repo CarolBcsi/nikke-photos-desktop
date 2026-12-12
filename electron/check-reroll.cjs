@@ -89,11 +89,11 @@ module.exports = async function checkReroll(window, cacheRoot) {
   assert.equal(await frame.executeJavaScript("document.querySelector('#result').textContent"),global.result);
   assert.equal(await web.executeJavaScript('JSON.stringify({...localStorage})'),hostBefore);
 
-  // Leave the whole tools route and return: defaults to red; reroll draft is independent.
+  // Leave the whole tools route and return: opens the tools home; reroll draft is independent.
   await web.executeJavaScript("location.hash='/data'");
   await until(()=>web.executeJavaScript("!document.querySelector('.nikke-tool-frame')"),'leave tools');
   await web.executeJavaScript("location.hash='/tools'");
-  await until(()=>web.executeJavaScript("document.querySelector('#tab-core-dust')?.getAttribute('aria-selected')==='true'"),'default red');
+  await until(()=>web.executeJavaScript("!!document.querySelector('.tool-home')"),'tools home');
   await web.executeJavaScript("document.querySelector('#tab-equipment-reroll').click()");
   const restored=await until(async()=>web.mainFrame.frames.find(f=>f.url.startsWith('nikke://reroll/equipment-reroll/')),'restored reroll');
   await until(()=>restored.executeJavaScript("document.querySelectorAll('.character-equipment-slot').length===4"),'restored draft');

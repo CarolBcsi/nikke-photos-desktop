@@ -71,14 +71,17 @@ export default function AboutPage() {
       <article className="about-item"><h3>编队伤害模拟 <span>MIT</span></h3>
         <p>使用 Jgaram 的 nikke-calc Python 计算核心，固定上游源码保持原样。简体中文编队界面、档案快照导入与本地计算桥由本项目实现；新角色及机制跟随上游。Copyright © 2026 Jgaram。</p>
         <p>界面操作结构参考 DILDORO；未使用其未公开的服务端计算实现。独立 Python 3.12.10 仅用于本地伤害计算。</p>
-        <Source>https://github.com/Jgaram/nikke-calc<br/>固定提交：67835ca3033a95482749ea2db35a8ee2a0856a92<br/>交互参考：https://dildoro.com/</Source>
+        <Source>https://github.com/Jgaram/nikke-calc<br/>固定提交：0b36225a8d647e70c2191b176e46c555d1810302<br/>交互参考：https://dildoro.com/</Source>
         <Document title="伤害计算核心 MIT 许可" file="about/damage-simulator-MIT.txt"/>
         <Document title="核心来源与桌面适配说明" file="about/damage-simulator-source.txt"/>
         <Document title="独立计算 Python 许可" file="about/damage-python-LICENSE.txt"/>
       </article>
-      <article className="about-item"><h3>红球计算器 <span>MIT</span></h3>
-        <p>基于 zbxzbx98 的 NikkeCalc.vue，保留原始计算与查表算法，调整桌面布局、本地资源与设置存储。Copyright © 2024 zbxzbx98。</p>
+      <article className="about-item"><h3>红球计算器与战力模拟 <span>MIT</span></h3>
+        <p>基于阿卡（zbxzbx98）的 NikkeCalc.vue，保留原始计算与查表算法，调整桌面布局、本地资源与设置存储。Copyright © 2024 zbxzbx98。</p>
         <p>原始关卡与产出数据来源：doro112 / nikkeoutpost。</p>
+        <p>战力模拟借鉴阿卡（zbxzbx98）在 NikkeCalc.vue 中实现的 D 型战压公式。困难主线和无限之塔的推荐战力来自同仓库的 stages-power.json 与 tower-general-power.json（提交 cc630c66680b5b1b02bebf489cd1d06e6d7ad711）。</p>
+        <p>角色理论战力使用项目内 Jgaram/nikke-calc 的属性表，计算依据为 RADM90/MechaShifty 的社区研究。公式在本项目独立实现，结果为估算值。</p>
+        <Source>https://github.com/RADM90/MechaShifty/blob/a1d9c31/COMBAT_POWER.md</Source>
         <Source>https://github.com/zbxzbx98/zbxzbx98.github.io<br/>https://nikkeoutpost.netlify.app<br/>固定提交：4a2d9a5219919c3b88b7c1f9eff85ad8424e1d6b</Source>
         <Document title="MIT 许可全文" file="about/zbx-MIT.txt"/>
       </article>
@@ -91,7 +94,7 @@ export default function AboutPage() {
         <a className="about-download" href={local('about/equipment-reroll-source.zip')} download>下载洗词条组件源码（含构建说明）</a>
       </article>
       <article className="about-item"><h3>秘钥策略与装备洗练模拟器 <span>MIT / GPL-3.0-or-later</span></h3>
-        <p>复用 zbxzbx98 的秘钥求解器、模拟器、四装备求解器及档位范围。原始组件保留 MIT 许可，桌面集成适配沿用 GPL-3.0-or-later。Copyright © 2024 zbxzbx98。</p>
+        <p>复用阿卡（zbxzbx98）的秘钥求解器、模拟器、四装备求解器及档位范围。原始组件保留 MIT 许可，桌面集成适配沿用 GPL-3.0-or-later。Copyright © 2024 zbxzbx98。</p>
         <Source>https://github.com/zbxzbx98/zbxzbx98.github.io<br/>固定提交：4a2d9a5219919c3b88b7c1f9eff85ad8424e1d6b</Source>
         <Document title="zbx 原始组件许可全文" file="tools/equipment-reroll/ZBX-LICENSE.txt"/>
       </article>
@@ -143,6 +146,7 @@ export default function AboutPage() {
       <p>普通招募背景取自国际服客户端，并与同期游戏画面对照。普通招募券和白银积分券图标由 Loot &amp; Waifus 收录。</p>
       <Source>https://trees.gamemeca.com/amp/view.php?gid=1782927<br/>https://lootandwaifus.com/tooltips/nikke/recruit-voucher.webp<br/>https://lootandwaifus.com/tooltips/nikke/silver-mileage-ticket.webp</Source>
       <Document title="思凯角色资料与图片来源（BlaBlaLink）" file="asset-notices/sky.json"/>
+      <Document title="布蕾德：圣诞蛋糕、基里：眼花鲁道夫资料与图片来源（BlaBlaLink）" file="asset-notices/winter-2026.json"/>
     </section>
   </main>
 }

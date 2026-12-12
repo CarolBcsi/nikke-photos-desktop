@@ -9,7 +9,7 @@
 //   4) SSR 收藏品内部值 0-2；账号说 SSR 但不是珍藏品角色要留痕
 //   5) 魔方：cubeId(1000301…) → resourceId(10001…)；未知编号整组丢弃；0 不算"未知"
 //   6) 词条：value 按我们自己的档位表推导；档位/词条名不合法丢弃；同位置多条取首条
-//   7) 研究所 tid → 我们存档表的键；1001(general) 丢弃
+//   7) 研究所 tid → 存档，包括选填的通用研究
 //   8) 存档名截断 / 控制字符
 //   9) **产出的记录必须能原样通过 sanitizeCharacters**（否则会被静默改写）
 import { AFFIX_TIER_VALUES } from '../src/data/affixTiers.js'
@@ -93,6 +93,9 @@ const rawDetail = {
   attractive_lv: 10, skill1_lv: 8, skill2_lv: 9, ulti_skill_lv: 10,
   harmony_cube_tid: 0, harmony_cube_lv: 0, favorite_item_tid: 0, favorite_item_lv: 0,
   head_equip_option1_id: 101, torso_equip_option1_id: 0, arm_equip_option1_id: 0, leg_equip_option1_id: 0,
+  head_equip_tier: 10, head_equip_lv: 0, torso_equip_tier: 9, torso_equip_lv: 5,
+  arm_equip_tier: 0, arm_equip_lv: 0, leg_equip_tier: null, leg_equip_lv: null,
+  torso_equip_corporation_type: 0,
 }
 const rawDetails = { data: {
   character_details: [rawDetail, { ...rawDetail, name_code: Number(UNMATCHED_CODE) }],
@@ -108,6 +111,9 @@ const checkRaw = (options) => {
       result.parsed.synchroLevel, result.parsed.research.class.Attacker,
       result.parsed.characters[favoriteChar.nameCode].equipments[0][0]?.functionType,
     ], [200, 100, 'StatAtk'])
+    equal('四部位阶级和强化独立保留，+0、未装备和未填写可区分',
+      result.parsed.characters[favoriteChar.nameCode].equipmentMeta,
+      [{ tier: 'T10', level: 0 }, { tier: 'T9', level: 5, matched: false }, { tier: 'none', level: null }, null])
     check('未装备魔方无需提示等级缺失', !result.report.fieldIssues['魔方等级'])
   } catch (error) {
     check('原始文件应进入账号导入预览', false, error.message)
@@ -134,6 +140,10 @@ equal('研究所：企业五项', [
 check('备注带来源与 area', full.parsed.remark.includes('BlaBlaLink 导入') && full.parsed.remark.includes('area 84'), full.parsed.remark)
 
 const rec = full.parsed.characters[favoriteChar.nameCode]
+const withLevel = levels => parse(sample({ characters: [entry({ level: 1, ...levels })] })).parsed.characters[favoriteChar.nameCode]
+equal('只有详情等级时保留个人等级候选', withLevel({}).personalLevel, 1)
+equal('已有同步等级时不把详情 1 级作为计算等级', withLevel({ effectiveLevel: 200 }), rec)
+equal('未同步角色保留列表里的实际等级', withLevel({ effectiveLevel: 80 }).unsyncedLevel, 80)
 equal('突破 / 核心', rec.limitBreak, { grade: 3, core: 2 })
 equal('好感度 / 战斗力', [rec.affection, rec.combat], [10, 204140])
 equal('技能三项', rec.skills, { skill1: 10, skill2: 10, burst: 10 })
@@ -164,7 +174,7 @@ check('留空的字段被统计出来', Object.keys(bad.report.fieldIssues).leng
 
 console.log('\n== 4) 收藏品品质与等级 ==')
 const rItem = parse(sample({ characters: [entry({ favoriteItem: { tid: 10011, level: 0 } })] }))
-equal('R 品质识别 + 0 级 → null（我们没有 0 级）', rItem.parsed.characters[favoriteChar.nameCode].favoriteItem, { rarity: 'R', level: null })
+equal('R0 有独立的属性，保留 0 级', rItem.parsed.characters[favoriteChar.nameCode].favoriteItem, { rarity: 'R', level: 0 })
 const srItem = parse(sample({ characters: [entry({ favoriteItem: { tid: 10012, level: 15 } })] }))
 equal('SR 品质 + 15 级保留', srItem.parsed.characters[favoriteChar.nameCode].favoriteItem, { rarity: 'SR', level: 15 })
 const srOver = parse(sample({ characters: [entry({ favoriteItem: { tid: 10012, level: 16 } })] }))
@@ -226,10 +236,13 @@ check('接口百分比与我们档位表不一致 → 留痕但仍用我们的�
   JSON.stringify(mismatchValue.report.notices))
 
 console.log('\n== 7) 研究所等级 ==')
-const dropGeneral = parse(sample())
-check('1001(general) 被丢弃、不产生额外键', !('general' in dropGeneral.parsed.research)
-  && Object.keys(dropGeneral.parsed.research.class).length === 3
-  && Object.keys(dropGeneral.parsed.research.corporation).length === 5, JSON.stringify(dropGeneral.parsed.research))
+equal('1001 映射为通用研究且原八项独立', [full.parsed.research.common,
+  Object.keys(full.parsed.research.class).length, Object.keys(full.parsed.research.corporation).length], [60, 3, 5])
+equal('通用研究 0 有效', parse(sample({ researches: [{ tid: 1001, lv: 0 }] })).parsed.research.common, 0)
+check('旧文件不推断装备阶级和强化', !full.parsed.characters[favoriteChar.nameCode].equipmentMeta)
+const partial = parse(sample({ characters: [entry({ equipmentMeta: [{ tier: 11, level: 6 }, { level: 0 }, { tier: 1 }] })] }))
+equal('越界不当作未装备，允许只填一项', partial.parsed.characters[favoriteChar.nameCode].equipmentMeta,
+  [null, { tier: null, level: 0 }, { tier: 'T1', level: null }, null])
 const researchDefault = parse(sample({ researches: [{ tid: 1101, lv: 9999 }, { tid: 1201, lv: null }] }))
 check('越界 / 缺失的研究等级保持默认 1', researchDefault.parsed.research.class.Attacker === 1
   && researchDefault.parsed.research.corporation.ELYSION === 1, JSON.stringify(researchDefault.parsed.research))

@@ -15,7 +15,7 @@
 //
 // 版本历史：
 //   v2  数值字段纳入 fieldRanges.js 统一真源。此前允许的 0 值现在越界：
-//       战斗力 0 → 1、R/SR 收藏品等级 0 → 1；同步器 / 研究等级也一并纳入范围约束
+//       战斗力 0 → 1；同步器 / 研究等级也一并纳入范围约束。R/SR 收藏品允许 0 级。
 
 import { fallbackOf, isOutOfSpec } from './fieldRanges.js'
 

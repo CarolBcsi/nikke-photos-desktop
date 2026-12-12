@@ -63,9 +63,11 @@ class Service:
         self.capture_backend = None
         self.nodes = safe_nodes()
 
-    def initialize(self):
+    def initialize(self, *, offline_only=False):
         if getattr(self,'info',None):
             return self.info
+        if offline_only and self.tasker is not None:
+            return
         if self.resource is not None:
             self.close()
         require_versions()
@@ -87,25 +89,28 @@ class Service:
         if not resource.post_bundle(ROOT / 'resource').wait().succeeded:
             raise RuntimeError('MaaNikke resource initialization failed')
         self.resource = resource
-        client = AgentClient()
-        self.client = client
-        client.set_timeout(10000)
-        if not client.bind(resource):
-            raise RuntimeError('Cannot bind AgentClient resource')
-        self.agent_log = open(self.cache / 'agent.log','ab',buffering=0)
-        self.agent = subprocess.Popen([sys.executable,'-u',str(ROOT / 'agent/server.py'),client.identifier],
-            cwd=ROOT,env={**os.environ,'PHOTOS_AGENT_ERROR':str(self.cache/'agent-error.json')},
-            stdout=self.agent_log,stderr=self.agent_log,creationflags=subprocess.CREATE_NO_WINDOW)
-        if not client.connect():
-            raise RuntimeError('MaaNikke Python Agent handshake failed; see agent.log')
-        blank = self.cache / 'blank.png'
-        Image.new('RGB',(1280,720)).save(blank)
+        if not offline_only:
+            client = AgentClient()
+            self.client = client
+            client.set_timeout(10000)
+            if not client.bind(resource):
+                raise RuntimeError('Cannot bind AgentClient resource')
+            self.agent_log = open(self.cache / 'agent.log','ab',buffering=0)
+            self.agent = subprocess.Popen([sys.executable,'-u',str(ROOT / 'agent/server.py'),client.identifier],
+                cwd=ROOT,env={**os.environ,'PHOTOS_AGENT_ERROR':str(self.cache/'agent-error.json')},
+                stdout=self.agent_log,stderr=self.agent_log,creationflags=subprocess.CREATE_NO_WINDOW)
+            if not client.connect():
+                raise RuntimeError('MaaNikke Python Agent handshake failed; see agent.log')
+            blank = self.cache / 'blank.png'
+            Image.new('RGB',(1280,720)).save(blank)
         self.controller = OfflineController()
         if not self.controller.post_connection().wait().succeeded:
             raise RuntimeError('Offline recognition controller failed')
         self.tasker = Tasker()
         if not self.tasker.bind(resource,self.controller) or not self.tasker.inited:
             raise RuntimeError('Tasker initialization failed')
+        if offline_only:
+            return
         import numpy as np
         health = self.recognize('Custom',{'custom_recognition':'PhotosAgentHealth'},np.zeros((720,1280,3),np.uint8))
         if not health['hit']:
@@ -136,6 +141,27 @@ class Service:
         valid = bool(reco and reco.hit and reco.box and reco.box.w>0 and reco.box.h>0)
         return {'hit':valid,'box':list(reco.box) if valid else None,
                 'detail':reco.raw_detail if reco else None,'jobSucceeded':job.succeeded}
+
+    def research_ocr(self, png):
+        from PIL import Image
+        import numpy as np
+        with Image.open(io.BytesIO(base64.b64decode(png, validate=True)), formats=['PNG']) as image:
+            if image.width * image.height > 3840 * 2160:
+                raise ValueError('请使用不超过 4K 的研究截图')
+            image.thumbnail((2560, 1440))
+            frame = np.asarray(image.convert('RGB'))[:, :, ::-1].copy()
+        self.initialize(offline_only=True)
+        if frame.shape[1::-1] in ((1920,1080),(2560,1440)):
+            from types import SimpleNamespace
+            from research import ResearchPages
+            pages = ResearchPages(SimpleNamespace(last=frame, recognize=self.recognize))
+            if pages.room():
+                return {'levels': pages.levels()}
+        result = self.recognize('OCR', {'roi': [0, 0, frame.shape[1], frame.shape[0]],
+                                        'expected': ['.+'], 'threshold': .85}, frame)
+        if not result['jobSucceeded']:
+            raise RuntimeError('研究截图识别失败')
+        return (result['detail'] or {}).get('filtered', [])
 
     def windows(self):
         self.initialize()
@@ -216,6 +242,12 @@ class Service:
         return {'image':'data:image/png;base64,'+base64.b64encode(png).decode(),'width':image.shape[1],
                 'height':image.shape[0],'capturedAt':time.time(),'target':self.connection,**backend_status}
 
+    def reroll_sample(self):
+        from reroll import ResultFrames, sample
+        if not hasattr(self, 'reroll_frames'):
+            self.reroll_frames = ResultFrames()
+        return sample(self, encode_png)
+
     def analyze_image(self, image):
         from PIL import Image
         import numpy as np
@@ -292,7 +324,8 @@ def main():
                 command=request.get('command')
                 args=request.get('args',{})
                 operations={'initialize':service.initialize,'windows':service.windows,'connect':lambda:service.connect(args.get('hwnd')),
-                            'capture':service.capture,'analyze':service.analyze,'inputTest':service.input_test}
+                            'researchOcr':lambda:service.research_ocr(args['png']),
+                            'rerollSample':service.reroll_sample,'capture':service.capture,'analyze':service.analyze,'inputTest':service.input_test}
                 if command not in operations: raise ValueError('Unsupported command')
                 result=operations[command]()
                 response={'id':request['id'],'ok':True,'result':result}

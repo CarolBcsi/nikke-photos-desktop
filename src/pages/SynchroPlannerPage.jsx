@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HOURS, RESOURCES, MAX_LEVEL, STORAGE_KEY, emptyPlanner, decodePlanner, parsePlanner, baseRates, analyzePlanner } from '../lib/synchroPlanner.js'
+import { HOURS, RESOURCES, MAX_LEVEL, STORAGE_KEY, emptyPlanner, readPlannerDraft, parsePlanner, baseRates, analyzePlanner } from '../lib/synchroPlanner.js'
+import { UpgradeLink } from '../lib/upgradeLink.js'
 import '../styles/synchroPlanner.css'
 
 const fmt = value => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 const time = value => `${fmt(value)} h${value >= 24 ? `（${fmt(value / 24)} 天）` : ''}`
 const levelText = value => `${value}${value === MAX_LEVEL ? '+' : ''}`
 
-function Input({ label, value, onChange, id, integer = false }) {
+function Input({ label, value, onChange, id, integer = false, readOnly = false }) {
   return <input id={id} aria-label={label} inputMode={integer ? 'numeric' : 'decimal'} type="text" value={value}
-    onChange={event => onChange(event.target.value)} autoComplete="off" spellCheck={false} />
+    readOnly={readOnly} onChange={event => onChange(event.target.value)} autoComplete="off" spellCheck={false} />
 }
 
 function PlanTable({ plan, title, rates }) {
@@ -26,18 +27,21 @@ function PlanTable({ plan, title, rates }) {
 }
 
 export default function SynchroPlannerPage() {
-  const [initial] = useState(() => {
-    try { const stored = localStorage.getItem(STORAGE_KEY); return { form: stored ? decodePlanner(stored) : emptyPlanner(), error: '' } }
-    catch (error) { return { form: emptyPlanner(), error: `无法恢复升级规划草稿：${error.message}。原草稿未覆盖，修改输入后将保存新草稿。` } }
-  })
-  const [form, setForm] = useState(initial.form)
-  const [saveError, setSaveError] = useState(initial.error)
+  const { select, linkedLevels } = useContext(UpgradeLink)
+  const heading = useRef(null)
+  useEffect(() => {
+    if (linkedLevels) heading.current.scrollIntoView({ block: 'start' })
+  }, [linkedLevels])
+  const [initial] = useState(readPlannerDraft)
+  const [draft, setDraft] = useState(() => initial.form ?? emptyPlanner())
+  const form = useMemo(() => linkedLevels ? { ...draft, ...linkedLevels } : draft, [draft, linkedLevels])
+  const [saveError, setSaveError] = useState(initial.error && initial.error + '。原草稿未覆盖，修改输入后将保存新草稿。')
   const [saved, setSaved] = useState(false)
   const parsed = useMemo(() => parsePlanner(form), [form])
   const result = useMemo(() => parsed.errors.length ? null : analyzePlanner(parsed.value), [parsed])
   const update = patch => {
-    const next = { ...form, ...patch }
-    setForm(next)
+    const next = { ...draft, ...patch }
+    setDraft(next)
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setSaveError(''); setSaved(true) }
     catch (error) { setSaveError(`草稿保存失败：${error.message}`); setSaved(false) }
   }
@@ -47,13 +51,19 @@ export default function SynchroPlannerPage() {
     const base = Number(form.base)
     update({ customRates: checked, ...(checked && Number.isInteger(base) && base >= 1 && base <= 800 ? { rates: baseRates(base, form.academy).map(String) } : {}) })
   }
-  return <section className="synchro-planner" aria-label="同步器升级计算">
+  return <section className="synchro-planner" aria-label="同步器升级计算" ref={heading}>
+    {linkedLevels && <div className="syn-linked">
+      <div><b>战力模拟 · Lv.{form.current} → Lv.{form.target}</b>
+        <p>等级仅临时带入，库存和产出由本机各档案共用。战力模拟会按留箱设置计算，下方「升级分析」按全部普通箱计算。</p></div>
+      <button className="link-btn" onClick={() => select('synchro-planner')}>恢复独立等级</button>
+      <button className="btn btn-primary" onClick={() => select('combat-power')}>返回战力模拟</button>
+    </div>}
     <header className="syn-hero"><div><span>升级规划 / 资源模拟</span><h1>同步器升级计算</h1><p>盘点现有资源，找到升级短板，为目标只开需要的箱子。</p></div><small>{saved ? '输入已保存到本机' : '独立本机草稿 · 不修改角色档案'}</small></header>
     {saveError && <p className="syn-error" role="alert">{saveError}</p>}
     <div className="syn-layout">
       <aside className="syn-inventory">
         <section className="syn-card"><h2>资源与库存</h2>
-          <label className="syn-field">当前同步等级<Input label="当前同步等级" id="syn-current" value={form.current} onChange={value => update({ current: value })} integer /></label>
+          <label className="syn-field">当前同步等级<Input label="当前同步等级" id="syn-current" value={form.current} onChange={value => update({ current: value })} readOnly={!!linkedLevels} integer /></label>
           <label className="syn-field">前哨基地等级<Input label="前哨基地等级" id="syn-base" value={form.base} onChange={value => update({ base: value })} integer /></label>
           <label className="syn-check"><input type="checkbox" checked={form.academy} disabled={form.customRates} onChange={event => update({ academy: event.target.checked })} />战术学院满加成（60% / 45% / 45%）</label>
           <label className="syn-check"><input id="syn-custom" type="checkbox" checked={form.customRates} onChange={event => toggleCustom(event.target.checked)} />手填游戏内每小时产出</label>
@@ -74,7 +84,7 @@ export default function SynchroPlannerPage() {
         </section>
       </aside>
       <div className="syn-results">
-        <section className="syn-card syn-target-input"><label>目标同步等级<Input label="目标同步等级" id="syn-target" value={form.target} onChange={value => update({target:value})} integer /></label><label className="syn-check"><input id="syn-reserve" type="checkbox" checked={form.reserve} onChange={event => update({reserve:event.target.checked})} />目标方案每种资源、每档时长留 1 箱</label></section>
+        <section className="syn-card syn-target-input"><label>目标同步等级<Input label="目标同步等级" id="syn-target" value={form.target} onChange={value => update({target:value})} readOnly={!!linkedLevels} integer /></label><label className="syn-check"><input id="syn-reserve" type="checkbox" checked={form.reserve} onChange={event => update({reserve:event.target.checked})} />目标方案每种资源、每档时长留 1 箱</label></section>
         {parsed.errors.length > 0 ? <div className="syn-error" role="alert"><strong>请修正输入后查看结果</strong><ul>{parsed.errors.map(error => <li key={error}>{error}</li>)}</ul></div> : <>
           <div className="syn-summary" aria-live="polite">
             <div className="syn-summary-joint"><span>共同可达等级</span><strong id="syn-joint">{levelText(result.joint)}<small>级</small></strong><span>当前 {parsed.value.current} · 可升 {result.joint - parsed.value.current} 级</span></div>

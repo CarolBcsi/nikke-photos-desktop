@@ -7,7 +7,7 @@ function createAdminNavigation({project,cacheRoot,run=execute,screenshotStore=nu
  let active=null,lines=[];
  function log(text){lines.push('管理员单次测试：'+text);if(lines.length>30)lines.shift();}
  function cancel(){if(active){fs.writeFileSync(path.join(active,'cancel'),'user canceled');log('已记录停止请求，不会重新点击');}}
- async function request(target,{occludedTest=false,searchTest=false}={}){
+ async function request(target,{occludedTest=false,searchTest=false,research=false}={}){
   if(typeof occludedTest!=='boolean')throw Error('Invalid test mode');
   if(typeof searchTest!=='boolean'||(searchTest&&occludedTest))throw Error('Invalid search mode');
   if(active)throw Error('已有管理员单次请求正在进行');
@@ -16,9 +16,9 @@ function createAdminNavigation({project,cacheRoot,run=execute,screenshotStore=nu
   const screenshotTask=screenshotStore?.beginTask();
   let taskFailed=true;
   const file=path.join(folder,'request.json');
-  fs.writeFileSync(file,JSON.stringify({version:1,action:searchTest?'search-mermaid-once':occludedTest?'enter-nikke-occluded-once':'enter-nikke-once',runId,createdAt:Date.now()/1000,ownerPid:process.pid,capturePolicy:process.env.NIKKE_CAPTURE_POLICY==='printwindow-only'?'printwindow-only':'auto',
-   target:{hwnd:target.hwnd,pid:target.pid},authorization:'User-triggered single enter-Nikke navigation experiment; human approves Windows UAC'},null,2));
-  log(occludedTest?'等待本人确认UAC；通过后保持游戏未最小化，可由其他软件遮挡，15秒后检查并仅点击一次':'等待本人确认UAC；通过后请切回游戏，8秒后检查两帧并仅请求一次点击');
+  fs.writeFileSync(file,JSON.stringify({version:1,action:research?'research-once':searchTest?'search-mermaid-once':occludedTest?'enter-nikke-occluded-once':'enter-nikke-once',runId,createdAt:Date.now()/1000,ownerPid:process.pid,capturePolicy:process.env.NIKKE_CAPTURE_POLICY==='printwindow-only'?'printwindow-only':'auto',
+   target:{hwnd:target.hwnd,pid:target.pid},authorization:research?'User-triggered recycling room navigation and level reading; human approves Windows UAC':'User-triggered single enter-Nikke navigation experiment; human approves Windows UAC'},null,2));
+  log(research?'等待本人确认 UAC，随后从当前页面前往循环室读取等级':occludedTest?'等待本人确认UAC；通过后保持游戏未最小化，可由其他软件遮挡，15秒后检查并仅点击一次':'等待本人确认UAC；通过后请切回游戏，8秒后检查两帧并仅请求一次点击');
   try{
    const {stdout}=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(project,'desktop-scripts/request-maanikke-admin.ps1'),'-ProjectRoot',project,'-CacheRoot',path.dirname(base),'-RequestFile',file],
     {windowsHide:true,timeout:180000,maxBuffer:1024*1024,encoding:'utf8'});
@@ -30,6 +30,15 @@ function createAdminNavigation({project,cacheRoot,run=execute,screenshotStore=nu
    if(result.runId!==runId)throw Error('管理员结果身份校验失败');
    const last=(result.after||[]).length;
    let image;
+   if(research){
+    const preview=path.join(folder,'research.png');
+    if(fs.existsSync(preview)&&!fs.lstatSync(preview).isSymbolicLink()){
+     try{
+      if(result.passed&&!result.screenshotWarning)image='data:image/png;base64,'+fs.readFileSync(preview).toString('base64');
+     }catch(error){result.screenshotWarning=error.message;}
+     finally{try{fs.unlinkSync(preview);}catch(error){log('清理研究截图失败：'+error.message);}}
+    }
+   }
    if(last){const png=path.join(folder,`after-${last}.png`);if(fs.existsSync(png))image='data:image/png;base64,'+fs.readFileSync(png).toString('base64');}
    taskFailed=!result.passed;
    if(screenshotStore){
@@ -42,7 +51,7 @@ function createAdminNavigation({project,cacheRoot,run=execute,screenshotStore=nu
      finally{fs.unlinkSync(source)}
     }
    }
-   log(`${result.passed?'进入妮姬列表并连续确认成功':result.error||result.note||'未通过'}；输入请求 ${result.inputRequests}`);
+   log(`${result.passed?(research?'循环室等级读取完成':'进入妮姬列表并连续确认成功'):result.error||result.note||'未通过'}；输入请求 ${result.inputRequests}`);
    return {...result,evidence:folder,image};
   }catch(error){cancel();log(error.message);throw error;}
   finally{if(screenshotTask)screenshotStore.endTask(screenshotTask,{failed:taskFailed});active=null;}

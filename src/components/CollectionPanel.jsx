@@ -8,6 +8,7 @@ import ScreenshotSettings from './ScreenshotSettings.jsx'
 import CollectionResults from './CollectionResults.jsx'
 import {pinyin} from 'pinyin-pro'
 
+const missingLevel=item=>['overload','non_overload'].includes(item?.classification)&&item.status!=='pending'&&item.level==null&&!item.levelEdited
 const slots=[['head','头部'],['chest','胸甲'],['hands','手部'],['legs','腿部']]
 const byCode=new Map(BUILTIN_CHARACTERS.map(c=>[c.nameCode,c]))
 const fullPinyin=new Map(BUILTIN_CHARACTERS.map(c=>[c.nameCode,pinyin(c.nameCn,{toneType:'none'}).replace(/\s+/g,'').toLowerCase()]))
@@ -67,14 +68,19 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
  const clearFilters=()=>{setSelected({});setToggles({collectible:false,overSpec:false})}
  const records=(status?.nameCodes||[]).map(code=>status?.draft?.[code]).filter(Boolean)
  const complete=records.filter(c=>c.status==='complete').length,skipped=records.filter(c=>c.status==='skipped')
- const unread=records.flatMap(c=>slots.flatMap(([slot,label])=>(c.equipment?.[slot]?.rows||[]).filter(r=>r.status==='unreadable').map(r=>`${c.name} · ${label} · 第${r.position}条`)))
+ const unread=records.flatMap(c=>slots.flatMap(([slot,label])=>{
+  const item=c.equipment?.[slot]
+  const issues=(item?.rows||[]).filter(r=>r.status==='unreadable').map(r=>`${c.name} · ${label} · 第${r.position}条`)
+  if(missingLevel(item))issues.push(`${c.name} · ${label} · 强化等级`)
+  return issues
+ }))
  const equipmentCount=records.reduce((sum,c)=>sum+Object.keys(c.equipment||{}).length,0)
  const total=status?.nameCodes?.length||0,finished=complete+skipped.length
  const percentage=total?Math.round(finished/total*100):0
  const terminal=status&&['failed','canceled','interrupted'].includes(status.stage)
  const currentName=status?.progress?.currentName||status?.currentName
  const statusText=status?.paused?'已暂停':active?(status.stage==='recognizing'?'已返回大厅，后台识别中':status.progress?.phase||'等待 UAC / 初始化'):stages[status?.stage]||'准备采集'
- const visibleRecords=records.filter(c=>resultFilter==='all'||resultFilter==='skipped'&&c.status==='skipped'||resultFilter==='unreadable'&&Object.values(c.equipment||{}).some(s=>s.rows?.some(r=>r.status==='unreadable')))
+ const visibleRecords=records.filter(c=>resultFilter==='all'||resultFilter==='skipped'&&c.status==='skipped'||resultFilter==='unreadable'&&Object.values(c.equipment||{}).some(s=>missingLevel(s)||s.rows?.some(r=>r.status==='unreadable')))
 
  function receiveResults(v){
   revision.current++;setStatus(v);onActive?.(!!v.active)
@@ -107,7 +113,7 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
   {archiveNotice&&<p role="status" className="collection-notice">{archiveNotice}</p>}
   {error&&<p role="alert" className="collection-notice maa-error">{error}</p>}
   {terminal&&!active&&<div className="collection-notice"><strong>{stages[status.stage]}</strong><p>{status.error||'进度已保存。已完成的角色不会重复累计，中断角色将重新核对并读取。'}</p><button disabled={!bridge||busy||disabled||!ready} onClick={resume}>从中断角色继续（UAC）</button></div>}
-  {status?.stage==='completed'&&!active&&<div className="collection-notice"><strong>本轮已完成{status.returnedToLobby?'，已返回大厅':''}</strong><p>完成 {complete} 名，跳过 {skipped.length} 名；{unread.length} 条词条需要核对。</p><button onClick={()=>setTab('results')}>查看本轮结果</button></div>}
+  {status?.stage==='completed'&&!active&&<div className="collection-notice"><strong>本轮已完成{status.returnedToLobby?'，已返回大厅':''}</strong><p>完成 {complete} 名，跳过 {skipped.length} 名；{unread.length} 项需要核对。</p><button onClick={()=>setTab('results')}>查看本轮结果</button></div>}
 
   <div role="tabpanel" id="collection-panel-select" aria-labelledby="collection-tab-select" hidden={tab!=='select'}>
    <div className="collection-select-layout"><section className="maa-card collection-browser"><h3>角色库 <span className="collection-muted">{filtered.length} 名</span></h3>
@@ -124,7 +130,7 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
 
   <div role="tabpanel" id="collection-panel-progress" aria-labelledby="collection-tab-progress" hidden={tab!=='progress'}>
    <section className="maa-card"><div className="collection-progress-heading"><div><h3>{statusText}</h3><p>{currentName?`当前角色：${currentName}`:'已在妮姬列表或角色搜索页时，可以直接开始或续接采集。'}{status?.returnedToLobby?' · 已返回大厅':''}</p></div><span>{status?.createdAt?duration((active?now:status.finishedAt||now)-status.createdAt):'尚未开始'}</span></div>
-    <progress aria-label="采集总进度" max="100" value={percentage}/><div className="collection-metrics"><div><strong>{finished} / {total}</strong><span>已处理角色</span></div><div><strong>{complete}</strong><span>完成</span></div><div><strong>{skipped.length}</strong><span>跳过</span></div><div><strong>{equipmentCount}</strong><span>已截图部位</span></div><div><strong>{unread.length}</strong><span>待核对词条</span></div></div>
+    <progress aria-label="采集总进度" max="100" value={percentage}/><div className="collection-metrics"><div><strong>{finished} / {total}</strong><span>已处理角色</span></div><div><strong>{complete}</strong><span>完成</span></div><div><strong>{skipped.length}</strong><span>跳过</span></div><div><strong>{equipmentCount}</strong><span>已截图部位</span></div><div><strong>{unread.length}</strong><span>待核对项目</span></div></div>
     {status?.pendingOCR>0&&<p role="status">后台待识别 {status.pendingOCR} 件装备{status.returnedToLobby?'，游戏操作已结束，正在保存结果':'，游戏截图继续进行'}。</p>}
      <div role="status" className="maa-collection-status">{statusText} · 已完成 {complete} / {total} · 跳过 {skipped.length}{status?.returnedToLobby?' · 已返回大厅':''}{status?.progress?.captureBackend?` · 截图：${status.progress.captureBackend==='PrintWindow'?'PrintWindow / GDI（备用）':status.progress.captureBackend}`:''}</div>
     <div className="maa-actions"><button disabled={!active||busy||status?.stage==='recognizing'} onClick={()=>act('collectionPause')}>{status?.paused?'继续采集':'暂停采集'}</button><button className="collection-stop" disabled={!active||busy} onClick={()=>act('collectionCancel')}>停止采集并保存进度</button><span className="collection-muted">{status?.keys?.pause||keys.pause} 暂停 / 继续 · {status?.keys?.stop||keys.stop} 停止</span></div>
@@ -133,11 +139,11 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
   </div>
 
   <div role="tabpanel" id="collection-panel-results" aria-labelledby="collection-tab-results" hidden={tab!=='results'}>
-   <section className="maa-card"><div className="collection-progress-heading"><div><h3>采集结果与核对</h3><p>点击词条修改，核对后确认写入当前本地档案。</p></div><button disabled={active||!records.length} onClick={exportDraft}>导出结果草稿 JSON</button></div>
+   <section className="maa-card"><div className="collection-progress-heading"><div><h3>采集结果与核对</h3><p>可修改强化等级和词条，核对后确认写入当前本地档案。</p></div><button disabled={active||!records.length} onClick={exportDraft}>导出结果草稿 JSON</button></div>
     {skipped.length>0&&<div className="collection-notice"><strong>跳过 {skipped.length} 名角色</strong><ul>{skipped.map(c=><li key={c.nameCode}>{c.name}：{c.reason}</li>)}</ul><button disabled={!bridge||!ready||locked} onClick={retrySkipped}>仅重试跳过角色（UAC）</button></div>}
-    {unread.length>0&&<div role="alert" className="collection-notice"><strong>{unread.length} 条词条需核对，候选尚未写入档案</strong><ul>{unread.map(v=><li key={v}>{v}</li>)}</ul></div>}
+    {unread.length>0&&<div role="alert" className="collection-notice"><strong>{unread.length} 项需核对，候选尚未写入档案</strong><ul>{unread.map(v=><li key={v}>{v}</li>)}</ul></div>}
     <div className="collection-result-filters" aria-label="结果筛选">{[['all','全部结果'],['unreadable','需要核对'],['skipped','已跳过']].map(([id,label])=><button key={id} aria-pressed={resultFilter===id} onClick={()=>setResultFilter(id)}>{label}</button>)}</div>
-    {!visibleRecords.length&&<div className="collection-empty">{records.length?'此分类没有结果':'完成采集后，这里会显示每名角色的四件装备词条。'}</div>}
+    {!visibleRecords.length&&<div className="collection-empty">{records.length?'此分类没有结果':'完成采集后，这里会显示每名角色的四件装备的词条和强化等级。'}</div>}
     {records.length>0&&<CollectionResults status={status} records={records} visibleRecords={visibleRecords} bridge={bridge} onStatus={receiveResults}/>}
     {status?.folder&&<details className="collection-file-detail"><summary>结果保存位置</summary><p>{status.folder}\draft.json</p><small>草稿和进度独立保存；截图清理不会删除这些结果。</small></details>}
    </section>

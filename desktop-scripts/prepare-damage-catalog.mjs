@@ -36,7 +36,7 @@ function hashTree(folder) {
   }
 }
 hashTree(base)
-const catalog = { repo:'Jgaram/nikke-calc', commit:'67835ca3033a95482749ea2db35a8ee2a0856a92', date:'2026-11-02', schemaVersion:2, characters, cubes:cubeEntries }
+const catalog = { repo:'Jgaram/nikke-calc', commit:'0b36225a8d647e70c2191b176e46c555d1810302', date:'2026-12-11', schemaVersion:2, characters, cubes:cubeEntries }
 fs.writeFileSync(path.join(root, 'src/data/damageCatalog.json'), JSON.stringify(catalog, null, 2)+'\n')
 const hashFile=path.join(root,'tools/damage-simulator/vendor-hashes.json')
 if(fs.existsSync(hashFile)) {

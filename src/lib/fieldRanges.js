@@ -24,9 +24,11 @@ export const FIELD_RANGES = Object.freeze({
   core: { min: 0, max: 7 },                         // 核心
   affection: { min: 0, max: 40 },
   combat: { min: 1, max: 4000000 },
+  equipmentLevel: { min: 0, max: 5 },
   skill: { min: 1, max: 10 },                       // skill1 / skill2 / burst 共用
   cubeLevel: { min: 1, max: 15 },
-  favoriteLevel: { min: 1, max: 15 },               // R / SR 收藏品
+  favoriteLevel: { min: 0, max: 15, fallback: 1 },  // R0、SR0 已有属性
+  shareFavoriteLevel: { min: 1, max: 15 },         // 既有 BOT 协议把 0 保留给未填写
   favoriteLevelSsr: { min: 1, max: 3 },             // SSR 珍藏品（内部存 0-2、界面 1-3，范围按界面值）
   affixTier: { min: 1, max: 15 },                   // 装备词条档位（表单是下拉，闭集，此处供分享码用）
 })

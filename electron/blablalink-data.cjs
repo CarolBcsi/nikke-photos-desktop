@@ -78,7 +78,8 @@ async function collectAccountData({request, readOpenId, identity, signal, onProg
   onProgress('读取已拥有角色…');
   const owned = requireSuccess(await request('characters', body, signal), '读取角色列表');
   if (!Array.isArray(owned.characters)) throw new Error('官方角色列表格式发生变化');
-  const nameCodes = [...new Set(owned.characters.map(item => String(item?.name_code ?? '').trim()).filter(Boolean))];
+  const levels = new Map(owned.characters.map(item => [String(item?.name_code ?? '').trim(), item?.lv]));
+  const nameCodes = [...levels.keys()].filter(Boolean);
   if (!nameCodes.length) throw new Error('当前账号没有返回角色，请核对游戏账号与区服。');
   onProgress('读取 ' + nameCodes.length + ' 名角色的详情…');
   const details = requireSuccess(await request('characterDetails', {...body, name_codes:nameCodes}, signal), '读取角色详情');
@@ -92,6 +93,7 @@ async function collectAccountData({request, readOpenId, identity, signal, onProg
   if (returned.size !== nameCodes.length) throw new Error('角色详情不完整（' + returned.size + '/' + nameCodes.length + '），请重新读取。');
   const nickname = basic.basic_info?.nickname;
   const account = toBlablaAccountExport(details, {
+    levels,
     areaId:identity.areaId, profileName:typeof nickname === 'string' ? nickname.slice(0,100) : identity.roleName,
     outpost:outpostResponse.outpost_info, warnings,
   });

@@ -2,13 +2,13 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $engineRoot = Join-Path $projectRoot 'tools/damage-simulator'
 $downloadRoot = Join-Path $projectRoot '.cache/damage-simulator'
-$engineCommit = '67835ca3033a95482749ea2db35a8ee2a0856a92'
+$engineCommit = '0b36225a8d647e70c2191b176e46c555d1810302'
 $engineUrl = "https://codeload.github.com/Jgaram/nikke-calc/zip/$engineCommit"
 $pythonUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip'
 New-Item -ItemType Directory -Path $downloadRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $engineRoot -Force | Out-Null
 $sources = @(
-    @{ Name = 'engine'; Url = $engineUrl; Zip = 'engine-67835ca.zip'; ExpectedSha256 = 'd9664625efec9cb3991b9ea918185c27fe8f1f0c9a9a87a86bc756d5be8271f6' },
+    @{ Name = 'engine'; Url = $engineUrl; Zip = 'engine-0b36225.zip'; ExpectedSha256 = '4b38e1a0c38d16b5a88f906c1f3505112c3fc20995055f546ca7491da8a288c5' },
     @{ Name = 'python'; Url = $pythonUrl; Zip = 'python-3.12.10-embed-amd64.zip'; ExpectedSha256 = '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3' }
 )
 foreach ($source in $sources) {

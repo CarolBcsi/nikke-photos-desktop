@@ -10,6 +10,7 @@
 import { AFFIX_TIER_VALUES, FUNCTION_LABELS } from '../data/affixTiers.js'
 import { findCubeByCubeId } from './cubes.js'
 import { FIELD_RANGES, isInRange } from './fieldRanges.js'
+import { EQUIPMENT_TIERS, equipmentMeta } from './equipmentRules.js'
 import { t, tData } from './i18n.js'
 import { defaultResearch, NAME_MAX } from './profileStore.js'
 import { findCharacter } from './roster.js'
@@ -19,7 +20,7 @@ export const isAccountExport = raw => raw?.format === ACCOUNT_FORMAT || isBlabla
 
 /**
  * 研究所等级：接口的 `tid` → 我方存档表的 `[组, 键]`。
- * `1001`(general/通用研究) 我们这边没有对应项，直接丢弃。
+ * 1001 是全档案唯一的通用研究，单独处理。
  */
 const RESEARCH_BY_TID = Object.freeze({
   1101: ['class', 'Attacker'],
@@ -31,6 +32,8 @@ const RESEARCH_BY_TID = Object.freeze({
   1204: ['corporation', 'PILGRIM'],
   1205: ['corporation', 'ABNORMAL'],
 })
+
+const GEAR_CORPORATION = { 1: 'ELYSION', 2: 'MISSILIS', 3: 'TETRA', 4: 'PILGRIM', 7: 'ABNORMAL' }
 
 /**
  * 收藏品品质：从 `favorite_item_tid` 的位数规律推（规则移植自 NIKKE Workshop，
@@ -135,6 +138,10 @@ const toSlotLines = (entry, slot, report) => {
   })
 }
 
+function optionalNumber(value) {
+  return typeof value === 'string' && value.trim() ? Number(value) : value
+}
+
 /** 一条账号记录 → 本工具的角色记录；`character` 只用来判断是不是珍藏品角色 */
 const toCharacterRecord = (entry, character, report) => {
   const record = {
@@ -167,7 +174,7 @@ const toCharacterRecord = (entry, character, report) => {
     }
   }
 
-  // 收藏品：品质由 tid 推；等级语义两边同构（SSR 内部 0-2、R/SR 原值 1-15）
+  // 收藏品：品质由 tid 推；等级语义两边同构（SSR 内部 0-2、R/SR 原值 0-15）
   const rarity = favoriteRarityOf(asInt(entry?.favoriteItem?.tid))
   if (rarity === 'SSR') {
     const raw = asInt(entry?.favoriteItem?.level)
@@ -184,6 +191,21 @@ const toCharacterRecord = (entry, character, report) => {
   }
 
   record.equipments = Array.from({ length: 4 }, (_, slot) => toSlotLines(entry, slot, report))
+  if (Array.isArray(entry.equipmentMeta)) {
+    const meta = record.equipments.map((_, i) => {
+      const item = entry.equipmentMeta[i]
+      const tier = optionalNumber(item?.tier)
+      const level = optionalNumber(item?.level)
+      const code = Number.isInteger(tier) ? EQUIPMENT_TIERS[tier - 1] : null
+      const company = optionalNumber(item?.corporationType)
+      const matched = company === 0 ? false : GEAR_CORPORATION[company] && GEAR_CORPORATION[company] === character.corporation
+      const result = equipmentMeta(tier === 0 ? 'none' : code, level, matched)
+      if (tier != null && tier !== '' && !result?.tier) noteIssue(report, '装备阶级')
+      if (tier !== 0 && level != null && level !== '' && result?.level == null) noteIssue(report, '装备强化等级')
+      return result
+    })
+    if (meta.some(Boolean)) record.equipmentMeta = meta
+  }
   return record
 }
 
@@ -258,16 +280,30 @@ export const parseAccountData = (raw) => {
       report.unmatched.push(code)
       continue
     }
-    characters[code] = toCharacterRecord(entry, character, report)
+    const record = toCharacterRecord(entry, character, report)
+    const effective = optionalNumber(entry.effectiveLevel)
+    const personal = optionalNumber(entry.level)
+    if (isInRange('synchro', effective)) {
+      if (effective !== Number(raw.synchroLevel)) record.unsyncedLevel = effective
+    } else if (isInRange('synchro', personal) && personal !== Number(raw.synchroLevel)) {
+      record.personalLevel = personal
+    }
+    characters[code] = record
     report.matched += 1
   }
   if (report.matched === 0) {
     return fail(`文件里的 ${raw.characters.length} 个角色本工具图鉴都没收录，无法导入`)
   }
 
-  // 研究所等级：tid 命中就写，缺失项保持默认值 1
+  // 职业、企业沿用默认值 1；通用研究不设默认值。
   const research = defaultResearch()
   for (const item of Array.isArray(raw.researches) ? raw.researches : []) {
+    if (Number(item?.tid) === 1001) {
+      const common = optionalNumber(item.lv)
+      if (isInRange('research', common)) research.common = common
+      else if (common != null && common !== '') noteIssue(report, '通用研究等级')
+      continue
+    }
     const target = RESEARCH_BY_TID[String(asInt(item?.tid) ?? '')]
     if (!target) continue
     const level = asInt(item?.lv)

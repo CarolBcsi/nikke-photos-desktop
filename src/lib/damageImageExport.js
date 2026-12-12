@@ -1,4 +1,4 @@
-import {DAMAGE_CATALOG, entryFor} from './damageSimulator.js'
+import {entryFor} from './damageSimulator.js'
 
 export async function exportDamageResultImage(run, {title, includeGrowth}) {
   await document.fonts.ready
@@ -30,7 +30,7 @@ export async function exportDamageResultImage(run, {title, includeGrowth}) {
   })
   const bottom=230+members.length*lineHeight
   text(`敌人防御 ${run.draft.battle.defense} · 核心 ${run.draft.battle.core}px · 距离 ${run.draft.battle.distance}m`,48,bottom,18,'#546174')
-  text(`NIKKE Photos · Jgaram/nikke-calc ${DAMAGE_CATALOG.commit.slice(0,7)} · ${new Date().toLocaleString('zh-CN')}`,48,bottom+35,16,'#546174')
+  text(`NIKKE Photos · Jgaram/nikke-calc ${run.result.evaluator.commit.slice(0,7)} · ${new Date().toLocaleString('zh-CN')}`,48,bottom+35,16,'#546174')
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
   if(!blob)throw Error('图片生成失败')
   const url=URL.createObjectURL(blob)

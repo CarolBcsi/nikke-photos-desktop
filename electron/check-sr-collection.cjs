@@ -23,7 +23,9 @@ module.exports=async function({window:win,cacheRoot}) {
   await until(()=>host("!document.querySelector('.dlg-mask')"),'initial notice closed');
   await host("localStorage.setItem('sr-host-sentinel','private'); location.hash='/tools'");
   await until(()=>host("!!document.querySelector('#tab-sr-collection')"),'new tab');
-  assert.equal(await host("document.querySelectorAll('.tools-switcher [role=tab]').length"),6);
+  const {NIKKE_TOOLS}=await import('../src/lib/nikkeTools.js');
+  assert.deepEqual(await host("Array.from(document.querySelectorAll('.tools-switcher .tool-tile'), tab => tab.id).sort()"),
+    NIKKE_TOOLS.filter(tool=>tool.status==='ready').map(tool=>'tab-'+tool.id).sort());
   await host("document.querySelector('#tab-sr-collection').click()");await ready();
   assert.equal(await js("document.documentElement.lang"),'zh-CN');
   assert.match(await js("document.querySelector('.sr-scope-note').textContent"),/仅适用于 SR 收藏品.*保养工具品质/);report.srOnlyScopeExplicit=true;

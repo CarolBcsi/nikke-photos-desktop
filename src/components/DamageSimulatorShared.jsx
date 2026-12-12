@@ -138,7 +138,7 @@ function ProfileImport({members,onImport,onClose}) {
     <div className="damage-fields"><Select label="来源档案" value={profileId} onChange={setProfileId}>{profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</Select>
       <Select label="导入到编队角色" value={selected} onChange={setSelected}><option value="">请选择</option>{members.map(m=><option key={m.code} value={m.code}>{memberName(m.code)}</option>)}</Select>
       <Field label="四件改造装备统一强化等级" min={0} max={5} value={gearLevel} onChange={setGear}/><Field label="通用研究等级" min={0} max={999} value={common} onChange={setCommon}/></div>
-    <p>档案未记录四件装备的基础品质、强化等级及通用研究。本次明确按“四件改造装备”、上方强化与通用研究设置计算。</p>
+    <p>本次伤害模拟按四件改造装备、上方统一强化与通用研究设置计算，不覆盖档案中的装备和研究数据。</p>
     <p className="damage-muted">技能、突破、好感度、魔方、收藏品、逐条装备词条、同步器等级及职业/企业研究取自所选档案。缺项会提示补录；取消或导入失败保留当前模拟配置。</p>
     {error&&<p className="damage-error" role="alert" tabIndex={-1}>{error}</p>}
     <footer><button onClick={onClose}>取消</button><button className="damage-primary" onClick={apply}>确认假设并导入快照</button></footer>
@@ -151,6 +151,7 @@ function DamageResults({run,stale,onRecord,records}) {
   const series=result.desktop?.cumulative||{}, values=Object.values(series),max=Math.max(1,...values.map(v=>v.at(-1)||0))
   return <div className="damage-results">
     <section className="damage-card"><div className="damage-fields"><label className="damage-field"><span>结果图片标题</span><input maxLength={50} value={imageTitle} placeholder={run.draft.name} onChange={event=>setImageTitle(event.target.value)}/></label><label className="damage-checkbox"><input type="checkbox" checked={includeGrowth} onChange={event=>setIncludeGrowth(event.target.checked)}/>图片显示简要养成</label><button onClick={async()=>{try{setImageError('');await exportDamageResultImage(run,{title:imageTitle,includeGrowth})}catch(error){setImageError(error.message)}}}>保存结果图片</button></div>{imageError&&<p role="alert">{imageError}</p>}</section>
+    {result.evaluator.commit!==catalog.commit&&<p role="status" className="damage-notice">这是旧版核心 {result.evaluator.commit.slice(0,7)} 的结果，重新计算将使用当前核心。</p>}
     {stale&&<p role="status" className="damage-notice">配置已修改，下方仍是上次运行的结果。请重新计算。</p>}
     <div className="damage-metrics"><div><small>编队总伤害</small><strong>{compact(result.total_damage)}</strong><span>{number(result.total_damage)}</span></div><div><small>平均每秒伤害</small><strong>{compact(result.total_damage/result.duration)}</strong><span>{result.duration} 秒 · {result.expected?'期望值':'固定种子随机'} · 种子 {result.seed}</span></div>{onRecord&&<button onClick={onRecord}>保存本次结果</button>}</div>
     <section className="damage-card"><h3>成员伤害贡献</h3>{result.members.map((m,i)=><div className="damage-contribution" key={m.name}><div><b>{identity(m.name)?.name||m.name}</b><span>{compact(m.damage)} · {(m.share*100).toFixed(1)}%</span></div><div className="damage-bar"><i style={{width:`${Math.max(0,m.share*100)}%`,background:colors[i]}}/></div></div>)}</section>
@@ -160,7 +161,7 @@ function DamageResults({run,stale,onRecord,records}) {
     <DamageTimeline key={JSON.stringify([run.draft,run.result.total_damage])} run={run}/>
     <DamageEventDetails key={JSON.stringify([run.draft,run.result.total_damage])} run={run}/>
     {records.length>0&&<section className="damage-card"><h3>与已保存结果对比</h3><div className="damage-table-wrap"><table><thead><tr><th>记录</th><th>总伤害</th><th>本次相对变化</th></tr></thead><tbody>{records.slice(0,5).map(r=><tr key={r.id}><td>{r.draft.name}</td><td>{compact(r.result.total_damage)}</td><td>{r.result.total_damage?`${((result.total_damage/r.result.total_damage-1)*100).toFixed(2)}%`:'—'}</td></tr>)}</tbody></table></div><p className="damage-muted">比较记录可能使用不同养成或敌人条件；可在记录页加载原方案核对。</p></section>}
-    <details className="damage-card"><summary>本次计算条件与上游说明</summary><p>引擎 {catalog.commit.slice(0,7)} · {run.draft.members.map(m=>memberName(m.code)).join(' / ')} · {run.draft.battle.operation==='auto'?'全自动运用':'上游角色默认运用'}</p><p>敌人防御 {run.draft.battle.defense} · 核心 {run.draft.battle.core}px · 距离 {run.draft.battle.distance}m</p>{result.warnings?.map((w,i)=><p className="damage-upstream-note" key={i}>{engineLabel(w)}</p>)}<p className="damage-muted">以上保留上游说明及原始机制名称。模拟为参考值；静态敌人模式不模拟真实 Boss 攻击和阶段。</p></details>
+    <details className="damage-card"><summary>本次计算条件与上游说明</summary><p>引擎 {result.evaluator.commit.slice(0,7)} · {run.draft.members.map(m=>memberName(m.code)).join(' / ')} · {run.draft.battle.operation==='auto'?'全自动运用':'上游角色默认运用'}</p><p>敌人防御 {run.draft.battle.defense} · 核心 {run.draft.battle.core}px · 距离 {run.draft.battle.distance}m</p>{result.warnings?.map((w,i)=><p className="damage-upstream-note" key={i}>{engineLabel(w)}</p>)}<p className="damage-muted">以上保留上游说明及原始机制名称。模拟为参考值；静态敌人模式不模拟真实 Boss 攻击和阶段。</p></details>
   </div>
 }
 

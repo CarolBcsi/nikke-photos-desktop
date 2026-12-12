@@ -2,6 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {execFile}=require('node:child_process'),{promisify}=require('node:util');
 const {pathToFileURL}=require('node:url');
 const execute=promisify(execFile),SLOTS=['head','chest','hands','legs'];
+const validLevel=level=>Number.isInteger(level)&&level>=0&&level<=5;
 const atomic=(file,value)=>{fs.writeFileSync(file+'.next',JSON.stringify(value,null,2));fs.renameSync(file+'.next',file)};
 function emptyRows(reason){return [1,2,3].map(position=>({position,status:reason==='unreadable'?'unreadable':'empty',empty:reason!=='unreadable',reason,name:null,value:null}));}
 function normalizeRows(result){return [1,2,3].map(position=>{
@@ -30,6 +31,12 @@ function createCollection({project,cacheRoot,screenshots,shortcuts,launch=execut
   try{return validate(JSON.parse(fs.readFileSync(preferencesFile,'utf8')))}catch{return {nameCodes:[],keys:{pause:'F8',stop:'F9'}};}
  }
  function inactiveRun(runId){if(active)throw Error('请等待采集及后台识别结束');if(!last||last.runId!==runId)throw Error('结果任务已变化，请刷新后重试');return last;}
+ function editLevel({runId,nameCode,slot,level}){
+  const value=inactiveRun(runId),item=value.draft[nameCode]?.equipment?.[slot];
+  if(!SLOTS.includes(slot)||!['overload','non_overload'].includes(item?.classification)||item.status==='pending'||(level!==null&&!validLevel(level)))throw Error('无效装备或强化等级');
+  item.level=level;item.levelEdited=true;
+  atomic(path.join(value.folder,'draft.json'),value.draft);atomic(path.join(value.folder,'status.json'),value);return status();
+ }
  async function editRow({runId,nameCode,slot,position,row}){
   const value=inactiveRun(runId),entry=value.draft[nameCode];
   if(!entry||entry.status==='skipped'||!SLOTS.includes(slot)||![1,2,3].includes(position)||!entry.equipment[slot]||!row)throw Error('无效词条位置');
@@ -105,7 +112,8 @@ function createCollection({project,cacheRoot,screenshots,shortcuts,launch=execut
    }catch(error){rows=emptyRows('unreadable');raw={engineError:{message:error.message}};}
    if(raw?.engineError)rows=rows.map(r=>({...r,reason:'engine_error'}));
   }else rows=emptyRows('unreadable').map(r=>({...r,reason:'equipment_unknown'}));
-  return {slot,classification,rows,readAt:Date.now(),engineError:raw?.engineError||null};
+  const level=validLevel(event.data.level)?event.data.level:null;
+  return {slot,classification,level,rows,readAt:Date.now(),engineError:raw?.engineError||null};
  }
  function finishCharacter(job,code){
   const entry=job.status.draft[code];
@@ -307,6 +315,6 @@ function createCollection({project,cacheRoot,screenshots,shortcuts,launch=execut
    throw error;
   }
  }
- return {start,status,preferences,editRow,reviewDone,archiveReceipt,clearSession,pause,cancel,wait:()=>promise||Promise.resolve(status()),active:()=>!!active};
+ return {start,status,preferences,editRow,editLevel,reviewDone,archiveReceipt,clearSession,pause,cancel,wait:()=>promise||Promise.resolve(status()),active:()=>!!active};
 }
 module.exports={createCollection,normalizeRows,emptyRows};

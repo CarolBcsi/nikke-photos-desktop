@@ -70,14 +70,16 @@ export default function DamageComparisonPanel({libraryLoad,currentDraft, ready, 
     loadedLibrary.current=libraryLoad.nonce
     try{
       if(running.current||externalBusy)throw Error('请等待计算或存档完成')
-      const payload=validateLibraryPayload(libraryLoad.kind,libraryLoad.payload)
+      const payload=validateLibraryPayload(libraryLoad.kind,libraryLoad.payload,libraryLoad.engine)
       const restored=libraryLoad.kind==='comparison-record'?payload:null
       const next=restored?restored.workspace:payload
       localStorage.setItem(COMPARISON_KEY,serializeComparison(next))
       setWorkspace(next);setRun(restored);setSlot(0);
       setKind(next.experiment ? 'random' : next.candidates.some(item => item.growth) ? 'teamGrowth' : 'replacement');setGrowthOptions(defaultGrowthOptions());setRankingMember('');setEditing(null);setImporting(null);setDetailId(null)
       setError('');setArchive({state:'',error:''});archiveJob.current=null
-      setNotice(restored?'已恢复比较快照与结果。可查看详情或手动运行差分计算。':'已从方案库加载比较方案。')
+      setNotice(restored && libraryLoad.engine!==DAMAGE_CATALOG.commit
+        ? '已恢复旧版核心的比较记录。重新运行时将使用当前核心计算全部候选。'
+        : restored?'已恢复比较快照与结果。可查看详情或手动运行差分计算。':'已从方案库加载比较方案。')
     }catch(e){setError(e.message)}
   },[libraryLoad])
   const checkpoint=(job,progress)=>{
@@ -221,10 +223,10 @@ export default function DamageComparisonPanel({libraryLoad,currentDraft, ready, 
   const exportCsv = () => {
     const cell = value => '"' + String(value).replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"'
     const rows = [['排名','方案','角色','养成项目','提升前后','队伍总伤害','增加伤害','相对基准变化','计算状态','引擎版本']]
-    if (ranking.baseline) rows.push(['','基准编队','','','',ranking.baseline.result.total_damage,0,0,run.status,DAMAGE_CATALOG.commit])
+    if (ranking.baseline) rows.push(['','基准编队','','','',ranking.baseline.result.total_damage,0,0,run.status,ranking.baseline.result.evaluator.commit])
     rows.push(...ranking.rows.map(row => [
       row.rank,row.item.label,row.growth?.character || '',row.growth?.project || '',row.growth?.change || '',
-      row.item.result.total_damage,row.delta ?? '',row.percentage ?? '',run.status,DAMAGE_CATALOG.commit,
+      row.item.result.total_damage,row.delta ?? '',row.percentage ?? '',run.status,row.item.result.evaluator.commit,
     ]))
     download('\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n'), 'NIKKE-比较结果.csv', 'text/csv;charset=utf-8')
   }

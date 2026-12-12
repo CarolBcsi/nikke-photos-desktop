@@ -28,7 +28,7 @@ def read_request(file):
     file=Path(file).resolve()
     if file.name!='request.json' or file.parent.parent!=BASE:raise RuntimeError('Unexpected admin request path')
     data=json.loads(file.read_text('utf-8-sig'))
-    if str(uuid.UUID(data['runId']))!=file.parent.name or data['action'] not in ('enter-nikke-once','enter-nikke-occluded-once','search-mermaid-once','collect-three-once') or data['version']!=1:
+    if str(uuid.UUID(data['runId']))!=file.parent.name or data['action'] not in ('enter-nikke-once','enter-nikke-occluded-once','search-mermaid-once','collect-three-once','research-once') or data['version']!=1:
         raise RuntimeError('Invalid admin request')
     if not 0<=time.time()-data['createdAt']<=300:raise RuntimeError('管理员请求已过期')
     return data,file.parent
@@ -68,6 +68,17 @@ def run(file):
         if target['elevated']!=state['elevated']:raise RuntimeError('模块与游戏权限不一致，未继续输入')
         state['target']=target
         service.connect(target['hwnd'])
+        if request['action']=='research-once':
+            from research import navigate
+            (folder/'attempt.lock').touch(exist_ok=False)
+            state['stage']='research';save()
+            try:
+                state.update(navigate(request,folder,service))
+                state.update(stage='completed',passed=True)
+            finally:
+                actions=folder/'actions.jsonl'
+                if actions.exists():state['inputRequests']=len(actions.read_text('utf-8').splitlines())
+            return state
         state['stage']='countdown';save()
         for _ in range(150 if occluded else 80):check_cancel();time.sleep(.1)
         def covered():

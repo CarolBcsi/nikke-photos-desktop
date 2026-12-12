@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CHARACTERS, assetUrl, matchesSearch } from '../lib/roster.js'
 import { subscribeProfiles } from '../lib/profileStore.js'
-import { DAMAGE_CATALOG as catalog, DAMAGE_STORAGE_KEY, ELEMENTS, entryFor, defaultBattle, presetMember, buildDamageRequest, readDamageWorkspace } from '../lib/damageSimulator.js'
+import { DAMAGE_CATALOG as catalog, canReadDamageEngine, DAMAGE_STORAGE_KEY, ELEMENTS, entryFor, defaultBattle, presetMember, buildDamageRequest, readDamageWorkspace } from '../lib/damageSimulator.js'
 import { Icon, Field, Select, MemberEditor, ProfileImport, DamageResults, clone, compact, memberName, engineLabel } from '../components/DamageSimulatorShared.jsx'
 import SoloRaidPanel from '../components/SoloRaidPanel.jsx'
 import DamageLibraryPanel, {SaveDamageLibraryButton} from '../components/DamageLibraryPanel.jsx'
@@ -38,7 +38,7 @@ export default function DamageSimulatorPage() {
   }
   const saveRecord=()=>{if(!run)return;setRecords(r=>[{...clone(run),id:crypto.randomUUID(),createdAt:new Date().toISOString()},...r].slice(0,20));setNotice('已保存本次输入与结果，可在记录页加载。')}
   const exportWorkspace=()=>{if(!draft.members.length){setError('请先添加角色再导出方案');return}const blob=new Blob([JSON.stringify({format:'nikke-damage-workspace',version:1,engine:catalog.commit,draft},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='NIKKE-伤害模拟方案.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-  const importWorkspace=async e=>{try{const f=e.target.files?.[0];if(!f)return;if(f.size>5e6)throw Error('方案文件不得超过 5 MB');const data=JSON.parse(await f.text());if(data.format!=='nikke-damage-workspace'||data.version!==1||data.engine!==catalog.commit)throw Error('文件格式或引擎版本不匹配');buildDamageRequest(data.draft);if(!window.confirm('将用文件中的编队与设置替换当前模拟方案。已保存记录及角色档案保持不变。'))return;setDraft(clone(data.draft));setRun(null);setTab('formation');setNotice('模拟方案已导入。')}catch(err){setError(err.message)}finally{e.target.value=''}}
+  const importWorkspace=async e=>{try{const f=e.target.files?.[0];if(!f)return;if(f.size>5e6)throw Error('方案文件不得超过 5 MB');const data=JSON.parse(await f.text());if(data.format!=='nikke-damage-workspace'||data.version!==1||!canReadDamageEngine(data.engine))throw Error('文件格式或引擎版本不匹配');buildDamageRequest(data.draft);if(!window.confirm('将用文件中的编队与设置替换当前模拟方案。已保存记录及角色档案保持不变。'))return;setDraft(clone(data.draft));setRun(null);setTab('formation');setNotice('模拟方案已导入。')}catch(err){setError(err.message)}finally{e.target.value=''}}
   const example=()=>{const names=['리타','크라운','라피 : 레드 후드','앨리스','헬름'];if(draft.members.length&&!window.confirm('载入统一预设示例将替换当前编队，是否继续？'))return;setDraft({...makeDraft(),name:'统一预设示例',members:names.map(n=>catalog.characters.find(c=>c.engineName===n)).filter(Boolean).map(c=>presetMember(c.code))});setNotice('示例使用明确的统一养成预设，可点击角色配置修改。')}
   const loadLibrary=item=>{
     if(busy||raidBusy||comparisonBusy)throw Error('请等待计算或存档完成')

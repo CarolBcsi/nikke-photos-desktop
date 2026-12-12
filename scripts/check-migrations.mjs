@@ -83,7 +83,7 @@ const legacy = {
     combat: 0,
     skills: { skill1: 10, skill2: 0, burst: 7 },
     cube: { resourceId: 10003, level: 99 },
-    favoriteItem: { rarity: 'R', level: 0 },
+    favoriteItem: { rarity: 'R', level: -1 },
     equipments: [[{ functionType: 'StatAtk', level: 16, value: 11.81 }], [], [], []],
   },
   6001: {
@@ -148,6 +148,14 @@ check('导入的同步器越界 → 默认值', parsed.synchroLevel === 200, Str
 check('导入的研究越界 → 默认值', parsed.research.class.Attacker === 1, String(parsed.research.class.Attacker))
 
 console.log('\n== 10) 方案：老存档补空数组 + 整表读写 ==')
+seed({ index: okIndex(), characters: { 5145: { combat: 123 } } })
+check('旧档通用研究未填', store1.loadStore().research.common == null)
+store1.updateProfile('default', { research: { ...store1.getResearch(), common: 0 } })
+const gear = [{ tier: 'T10', level: 0 }, null, { tier: 'T9', level: 5, matched: true }, { tier: 'none', level: null }]
+store1.saveRecord('5145', { equipmentMeta: gear, favoriteItem: { rarity: 'SR', level: 0 } })
+const restored = store1.prepareProfilesBackup(store1.exportProfilesBackup())[0]
+equal('SR0 备份往返不升成 SR1', restored.characters['5145'].favoriteItem.level, 0)
+equal('备份往返保留通用研究与装备可选数据', [restored.research.common, restored.characters['5145'].equipmentMeta], [0, gear])
 seed({ index: okIndex(), characters: {} })
 equal('老索引（没有 schemes 字段）读取后是空数组', store1.getSchemes(), [])
 store1.saveSchemes([

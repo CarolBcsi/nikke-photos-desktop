@@ -22,6 +22,9 @@ module.exports = async function checkTools(window, cacheRoot) {
   const before = await web.executeJavaScript('JSON.stringify({...localStorage})');
   await web.executeJavaScript("Array.from(document.querySelectorAll('.dlg-mask button')).find(el=>el.textContent.trim()==='知道了')?.click()");
   await web.executeJavaScript("location.hash='/tools'");
+  await until(() => web.executeJavaScript("!!document.querySelector('.tool-home')"), 'tools home');
+  await web.executeJavaScript("document.querySelector('.tool-grid-toggle').click()");
+  await web.executeJavaScript("document.querySelector('#tab-core-dust').click()");
   const frame = await until(async () => web.mainFrame.frames.find(f => f.url.startsWith('nikke://tools/core-dust/')), 'local tool iframe');
   await until(() => frame.executeJavaScript("!!document.querySelector('#chipMulValue') && document.querySelector('#chipMulValue').textContent !== '-'"), 'calculator output');
   await until(() => web.executeJavaScript("!document.querySelector('.tools-status')"), 'ready message');

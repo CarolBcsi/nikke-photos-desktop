@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NIKKE Photos · BlaBlaLink 账号数据导出
 // @namespace    https://github.com/Kurumi-cn/nikke-photos
-// @version      1.0.0
+// @version      1.0.2
 // @description  在 BlaBlaLink 页面上一键读取你账号里的妮姬数据（等级/突破/好感度/技能/魔方/收藏品/四件装备词条），导出成 JSON，拖进 NIKKE Photos 即可自动建档。数据只在本机处理，不会上传到任何服务器。
 // @author       Kurumi-cn
 // @match        https://www.blablalink.com/*
@@ -133,7 +133,7 @@
    * 只把接口字段搬成规整形状，真正的映射在本项目的 accountImport.js 里做。
    */
   const toCharacterEntry = (detail, effectsMap, missCounter) => {
-    const number = (value, fallback = null) => (Number.isFinite(Number(value)) ? Number(value) : fallback)
+    const number = value => value != null && String(value).trim() && Number.isFinite(Number(value)) ? Number(value) : null
     const record = (field, value) => {
       if (value === null) missCounter[field] = (missCounter[field] || 0) + 1
       return value
@@ -180,6 +180,11 @@
         tid: number(detail?.favorite_item_tid),
         level: record('收藏品等级', number(detail?.favorite_item_lv)),
       },
+      equipmentMeta: SLOTS.map(slot => ({
+        tier: detail[slot + '_equip_tier'] ?? null,
+        level: detail[slot + '_equip_lv'] ?? null,
+        corporationType: detail[slot + '_equip_corporation_type'] ?? null,
+      })),
       equipments,
     }
   }
@@ -209,7 +214,7 @@
     const outpostInfo = await request(ENDPOINTS.outpostInfo, { nikke_area_id: parseInt(areaId, 10) }).catch(() => null)
     const outpost = outpostInfo?.data?.outpost_info || {}
     const researches = (Array.isArray(outpost.recycle_room_researches) ? outpost.recycle_room_researches : [])
-      .map((item) => ({ tid: Number(item?.tid), lv: Number(item?.lv) }))
+      .map((item) => ({ tid: Number(item?.tid), lv: item?.lv == null || item.lv === '' ? null : Number(item.lv) }))
       .filter((item) => Number.isFinite(item.tid))
 
     onStep('读取已拥有角色…')
@@ -217,11 +222,9 @@
     if (intlOpenId) charactersBody.intl_open_id = intlOpenId
     const owned = await request(ENDPOINTS.characters, charactersBody)
     if (!isOk(owned)) throw new Error(owned?.msg ? `读取角色列表失败：${owned.msg}` : '读取角色列表失败')
-    const nameCodes = [...new Set(
-      (Array.isArray(owned?.data?.characters) ? owned.data.characters : [])
-        .map((item) => String(item?.name_code ?? '').trim())
-        .filter(Boolean),
-    )]
+    const levels = new Map((Array.isArray(owned?.data?.characters) ? owned.data.characters : [])
+      .map(item => [String(item?.name_code ?? '').trim(), item?.lv]))
+    const nameCodes = [...levels.keys()].filter(Boolean)
     if (nameCodes.length === 0) throw new Error('这个账号里没有读到任何角色')
 
     onStep(`读取 ${nameCodes.length} 个角色的详情…`)
@@ -240,6 +243,7 @@
     const characters = (Array.isArray(details?.data?.character_details) ? details.data.character_details : [])
       .map((detail) => toCharacterEntry(detail, effectsMap, missCounter))
       .filter((item) => item.nameCode)
+    for (const item of characters) item.effectiveLevel = levels.get(item.nameCode) ?? null
 
     // 自检：哪些字段一个都没取到，说明接口口径变了，写进文件让导入端能看见
     const warnings = Object.entries(missCounter)

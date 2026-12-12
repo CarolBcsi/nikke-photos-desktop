@@ -2,6 +2,8 @@ import catalog from './catalog.json' with { type:'json' }
 import { AFFIX_TIER_VALUES } from './affixTiers.mjs'
 
 export { catalog as DAMAGE_CATALOG }
+// 上一版本同为 schema 2，原角色映射不变。旧结果只供回看，不参与新核心的差分复用。
+export const canReadDamageEngine = commit => commit === catalog.commit || commit === '67835ca3033a95482749ea2db35a8ee2a0856a92'
 export const DAMAGE_STORAGE_KEY = 'nikke-photos/damage-simulator/v1'
 export const DAMAGE_STATS = [
   ['atk_pct','攻击力','StatAtk'], ['element_bonus','优越代码伤害','IncElementDmg'],
@@ -185,7 +187,7 @@ export function readDamageWorkspace(storage) {
     if(value?.version!==1 || !Array.isArray(value.draft?.members) || !Array.isArray(value.records)) return null
     buildDamageRequest({...value.draft,members:value.draft.members.length?value.draft.members:[presetMember(catalog.characters.find(c=>c.supported).code)]})
     return {...value,records:value.records.slice(0,20).filter(r=>{
-      try{buildDamageRequest(r.draft);return typeof r.id==='string' && typeof r.createdAt==='string' && r.result?.schema_version===2 && Number.isFinite(r.result.total_damage) && r.result.evaluator?.commit===catalog.commit}catch{return false}
+      try{buildDamageRequest(r.draft);return typeof r.id==='string' && typeof r.createdAt==='string' && r.result?.schema_version===2 && Number.isFinite(r.result.total_damage) && canReadDamageEngine(r.result.evaluator?.commit)}catch{return false}
     })}
   } catch {return null}
 }

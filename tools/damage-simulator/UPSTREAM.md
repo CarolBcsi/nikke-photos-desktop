@@ -1,7 +1,7 @@
 # 伤害模拟核心
 
 - 来源：https://github.com/Jgaram/nikke-calc
-- 固定提交：67835ca3033a95482749ea2db35a8ee2a0856a92（2026-11-02）
+- 固定提交：0b36225a8d647e70c2191b176e46c555d1810302（2026-12-11）
 - 原作者：Jgaram；计算核心采用 MIT，原许可保留在 vendor/LICENSE。
 - vendor 为固定版本原始源码；不修改技能、公式或时间轴。新角色跟随上游，不自行补造。
 - 桌面界面及进程适配在 vendor 外维护，玩家养成通过内联 JSON 输入，不写入 vendor/profiles。

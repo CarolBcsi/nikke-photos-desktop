@@ -219,8 +219,8 @@ function EquipmentCard({ data, slotIndex }) {
             <span className="np-class-badge"><i /><img src={classIcon} alt="" /></span>
           ) : null}
         </span>
-        {equipment.tier && !equipment.isOverload ? (
-          <span className="np-equipment-tier">{equipment.tier}</span>
+        {equipment.tier || equipment.enhancement ? (
+          <span className="np-equipment-tier">{[equipment.tier, equipment.enhancement].filter(Boolean).join(' ')}</span>
         ) : null}
       </span>
       <div className="np-affix-lines">

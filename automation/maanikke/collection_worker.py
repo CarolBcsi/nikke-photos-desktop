@@ -190,6 +190,21 @@ class Pages:
         if float(((crop.max(2)-crop.min(2))>40).mean())>.045:return 'equipped'
         return 'unknown'
 
+def equipment_level(pages):
+    # 左下角的 00～05 共用首位 0，按它定位，避免读到图标下方的持有数量。
+    marker = pages.match('level-zero', [870,145,85,145], .84)
+    if not marker['hit']:
+        return None
+    x,y,_,_ = marker['box']
+    # 窄数字“1”右侧可能混入装备图案，首次未通过时去掉右侧留白复核。
+    for width in (21,18):
+        result = pages.recognize('OCR', {'roi':[x,y,width,24], 'only_rec':True,
+                                         'expected':['^0[0-5]$'], 'threshold':.95})
+        values = pages.texts(result)
+        if len(values)==1 and re.fullmatch('0[0-5]',values[0]):
+            return int(values[0])
+    return None
+
 class Collector:
     def __init__(self,request,folder,service_factory=Service,pages_factory=Pages,permission=None):
         self.request=request;self.folder=folder;self.s=None;self.pages=None;self.event=0;self.actions=0
@@ -284,6 +299,7 @@ class Collector:
             raise PageDeviation('暂停后重新核对搜索输入框')
         if self.actions>=30*len(self.request['characters'])+25:raise RuntimeError('动作预算用尽')
         click=locate() if locate else None
+        if locate and click is None:return
         # inspect() rechecks the bound window identity, visibility and physical client size.
         size=self.s.capture_backend.inspect()['size']
         if size!=self.frame_size:
@@ -328,7 +344,7 @@ class Collector:
         # A failed dismissal stops; do not add an unverified second click.
         try:self.wait(lambda:self.pages.page()=='detail','确认角色详情',initial=.15,confirmations=1,record=False,interval=.15)
         except PageDeviation as error:raise PopupDismissalUnconfirmed('装备弹窗退出未确认，已停止，未补点') from error
-    def ensure(self,target):
+    def ensure(self,target,*,record=True):
         for _ in range(4):
             self.capture(False)
             page=self.pages.page()
@@ -342,7 +358,7 @@ class Collector:
                 if locate_home():
                     label=f'从{page_name}点小房子返回大厅' if page_name else '点小房子返回大厅'
                     self.click(label,locate_home,{page})
-                    try:self.wait(lambda:self.pages.page()=='hall','确认小房子已返回大厅',initial=.7)
+                    try:self.wait(lambda:self.pages.page()=='hall','确认小房子已返回大厅',initial=.7,record=record)
                     except PageDeviation as error:raise HomeReturnUnconfirmed('已点击小房子，但未确认返回大厅，采集已停止') from error
                     if target=='hall':return
                     continue
@@ -354,7 +370,7 @@ class Collector:
                 continue
             if page=='list' and target=='hall':
                 self.recognized_click('返回大厅',self.pages.ocr([895,940,135,135],'^大厅$'),{'list'})
-                self.wait(lambda:self.pages.page()=='hall','确认大厅',initial=1.5);return
+                self.wait(lambda:self.pages.page()=='hall','确认大厅',initial=1.5,record=record);return
             if page=='hall' and target=='list':
                 self.recognized_click('进入妮姬列表',self.pages.ocr([675,945,145,130],'^妮姬$'),{'hall'})
                 self.wait(lambda:self.pages.is_page('list'),'确认妮姬列表',initial=1.5);return
@@ -480,7 +496,8 @@ class Collector:
             self.click('打开'+label+'部装备',box,{'detail'},fresh=False)
             self.wait_popup()
             classification=self.pages.page()
-            self.emit('equipment',{'nameCode':character['nameCode'],'slot':slot,'classification':classification},True)
+            level=equipment_level(self.pages) if classification in ('overload','non_overload') else None
+            self.emit('equipment',{'nameCode':character['nameCode'],'slot':slot,'classification':classification,'level':level},True)
             # Parent acknowledges durable intake, not OCR completion. Reuse
             # the verified popup frame to close without taking another photo.
             self.close_popup(from_snapshot=True)

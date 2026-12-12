@@ -190,7 +190,7 @@ const pickField = (value, key, sentinel) => {
     combat: 0,
     skill: 0,
     cubeLevel: 0,
-    favoriteLevel: 0,
+    shareFavoriteLevel: 0,
     favoriteLevelSsr: 0,
     affixTier: 0,
   }
@@ -350,7 +350,7 @@ function writeCharacter(bw, nameCode, record, has) {
     let level = 0
     if (rarity === 'R' || rarity === 'SR') {
       type = rarity === 'R' ? FAVORITE_TYPE_R : FAVORITE_TYPE_SR
-      level = pickField(favorite.level, 'favoriteLevel', 0)
+      level = pickField(favorite.level, 'shareFavoriteLevel', 0)
     } else if (rarity === 'SSR') {
       const index = FAVORITE_KEYS.indexOf(String(favorite.resourceKey || ''))
       if (index >= 0) {

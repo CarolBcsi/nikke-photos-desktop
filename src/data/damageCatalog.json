@@ -1,7 +1,7 @@
 {
   "repo": "Jgaram/nikke-calc",
-  "commit": "67835ca3033a95482749ea2db35a8ee2a0856a92",
-  "date": "2026-11-02",
+  "commit": "0b36225a8d647e70c2191b176e46c555d1810302",
+  "date": "2026-12-11",
   "schemaVersion": 2,
   "characters": [
     {
@@ -2504,13 +2504,37 @@
       "code": "5188",
       "resourceId": "530",
       "name": "思凯",
-      "engineName": null,
-      "burst": "",
+      "engineName": "스카이",
+      "burst": "1",
       "weapon": "SR",
-      "element": "",
+      "element": "철갑",
       "favorite": false,
-      "supported": false,
-      "reason": "此固定版本上游尚未正式支持该角色"
+      "supported": true,
+      "reason": ""
+    },
+    {
+      "code": "5189",
+      "resourceId": "522",
+      "name": "布蕾德：圣诞蛋糕",
+      "engineName": "브래디 : 산타 슈톨렌",
+      "burst": "2",
+      "weapon": "SR",
+      "element": "풍압",
+      "favorite": false,
+      "supported": true,
+      "reason": ""
+    },
+    {
+      "code": "5190",
+      "resourceId": "34",
+      "name": "基里：眼花鲁道夫",
+      "engineName": "키리 : 블라인드 루돌프",
+      "burst": "3",
+      "weapon": "MG",
+      "element": "풍압",
+      "favorite": false,
+      "supported": true,
+      "reason": ""
     }
   ],
   "cubes": [

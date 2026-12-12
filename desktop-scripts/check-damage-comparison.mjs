@@ -4,6 +4,7 @@ import path from 'node:path'
 import {createRequire} from 'node:module'
 import {DAMAGE_CATALOG, defaultBattle, presetMember, buildDamageRequest} from '../src/lib/damageSimulator.js'
 import {createComparison, generateComparisonCandidates, runComparison, serializeComparison, parseComparisonFile} from '../src/lib/damageComparison.js'
+import {validateLibraryPayload} from '../src/lib/damageLibraryModel.js'
 
 const root = path.resolve(import.meta.dirname, '..')
 const clone = value => JSON.parse(JSON.stringify(value))
@@ -63,6 +64,15 @@ const require = createRequire(import.meta.url)
 const service = require('../electron/damage-simulator.cjs').createDamageService({project:root})
 const real = await runComparison(workspace, {simulate:input => service.simulate(input)})
 assert.equal(real.status, 'completed', real.error)
+const previousEngine='67835ca3033a95482749ea2db35a8ee2a0856a92'
+const history=clone(real)
+for(const item of history.results)item.result.evaluator.commit=previousEngine
+const previous=validateLibraryPayload('comparison-record',history,previousEngine)
+assert.throws(()=>validateLibraryPayload('comparison-record',history),/引擎/)
+calls=0
+const refreshed=await runComparison(workspace,{simulate,previous})
+assert.equal(calls,history.results.length)
+assert.ok(refreshed.results.every(item=>!item.reused))
 for (const item of real.results) {
   const independent = await service.simulate(item.draft)
   assert.equal(item.result.total_damage, independent.total_damage)

@@ -16,4 +16,12 @@ candidateDraft.a.equipment.head.rows[0]={...candidate,value:null}
 assert.equal(collectionPatch(characters,candidateDraft,['a']).characters.a.equipments[0][0].functionType,'StatDef')
 candidateDraft.a.equipment.head.rows[0]={...candidate,status:'ok',needsConfirm:false,manual:true}
 assert.equal(collectionPatch(characters,candidateDraft,['a']).characters.a.equipments[0][0].functionType,'StatAtk')
+const meta=[{tier:'T10',level:4},{tier:'T9',matched:true,level:1},{tier:'T10',level:3},null]
+const levels=collectionPatch({a:{equipmentMeta:meta}},{a:{status:'complete',equipment:{
+ head:{classification:'overload',level:0},chest:{classification:'non_overload',level:5},
+ hands:{classification:'overload',level:null},legs:{classification:'unequipped',level:4}
+}}},['a'])
+assert.equal(levels.writtenLevels,2)
+assert.deepEqual(levels.characters.a.equipmentMeta,[{tier:'T10',level:0},{tier:'T9',matched:true,level:5},meta[2],null])
+assert.equal(meta[0].level,4)
 console.log(JSON.stringify({passed:true,unknownPreservesExisting:true,knownEmptyClears:true,tierMapping:true,otherFieldsAndCharactersPreserved:true,inputUnchanged:true}))
