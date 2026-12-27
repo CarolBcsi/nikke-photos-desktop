@@ -1,7 +1,7 @@
 /**
  * 网格缩放档位：「角色列表」与「我的妮姬」共用同一份偏好。
  *
- * 单独占一个 sessionStorage key，不和筛选状态混存——两个页面的筛选项并不相同
+ * 单独占一个 localStorage key，不和筛选状态混存——两个页面的筛选项并不相同
  * （「我的妮姬」没有属性下拉），存一起会互相覆盖。
  */
 export const ZOOM_PRESETS = [
@@ -17,7 +17,7 @@ const ZOOM_KEY = 'nikke-photos:grid-zoom'
 /** 读当前缩放档位；读不到或值不合法时返回默认档 */
 export function loadGridZoom() {
   try {
-    const raw = sessionStorage.getItem(ZOOM_KEY)
+    const raw = localStorage.getItem(ZOOM_KEY)
     return ZOOM_PRESETS.some((item) => item.key === raw) ? raw : DEFAULT_ZOOM
   } catch {
     // 隐私模式等场景下存储不可用，退回默认档
@@ -27,7 +27,7 @@ export function loadGridZoom() {
 
 export function saveGridZoom(key) {
   try {
-    sessionStorage.setItem(ZOOM_KEY, key)
+    localStorage.setItem(ZOOM_KEY, key)
   } catch {
     // 同上，存储不可用时静默忽略
   }

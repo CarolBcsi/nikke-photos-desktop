@@ -3,9 +3,11 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import '../styles/nikkeTools.css'
 import { CURRENT_VERSION } from '../data/changelog.js'
 import { t } from '../lib/i18n.js'
-import { getCurrentProfile, subscribeProfiles } from '../lib/profileStore.js'
+import UiIcon from './UiIcon.jsx'
+import { getCurrentProfile, subscribeProfiles, listProfiles, setCurrentProfile } from '../lib/profileStore.js'
 import { THEME_DARK, THEME_LIGHT, currentTheme, hasManualTheme, setTheme } from '../lib/theme.js'
 
+const tabIcons = ['people','edit','chart','grid','spark','scan','more']
 const TABS = [
   { to: '/', label: '角色管理' },
   { to: '/data', label: '数据录入' },
@@ -46,6 +48,19 @@ function SunIcon() {
  */
 export default function TopNav() {
   const { pathname } = useLocation()
+  const [profilesOpen, setProfilesOpen] = useState(false)
+  useEffect(() => {
+    if (!profilesOpen) return
+    const close = e => {
+      if (e.key === 'Escape' || (e.type === 'pointerdown' && !e.target.closest('.profile-picker'))) setProfilesOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [profilesOpen])
   const roleActive = pathname === '/' || pathname.startsWith('/character/') || pathname === '/my-nikke'
   const moreActive = ['/my', '/settings', '/profiles', '/schemes', '/bot-share', '/changelog', '/about'].includes(pathname) || pathname.startsWith('/custom-nikke/')
   const tabActive = (item, isActive) => item.to === '/' ? roleActive : item.to === '/my' ? moreActive : item.to === '/equipment-collection' ? isActive || pathname === '/automation-diagnostics' : isActive
@@ -125,13 +140,13 @@ export default function TopNav() {
         </button>
 
         <div className="brand">
-          <span className="dot" />
-          NIKKE Photos
+          <img src="./favicon.ico" width="32" height="32" alt=""/>
+          <span>NIKKE <i>Photos</i></span>
         </div>
         <nav className="tabs">
-          {TABS.map((item) => (
+          {TABS.map((item,i) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => (tabActive(item, isActive) ? 'tab active' : 'tab')}>
-              {t(item.label)}
+              <UiIcon name={tabIcons[i]}/>{t(item.label)}
             </NavLink>
           ))}
         </nav>
@@ -145,10 +160,21 @@ export default function TopNav() {
           >
             {theme === THEME_DARK ? <SunIcon /> : <MoonIcon />}
           </button>
-          <Link className="current-profile" to="/profiles" title={t('切换 / 管理存档')}>
-            {t('当前存档：')}<strong>{profile.name}</strong>
-          </Link>
-          <span className="version">v{CURRENT_VERSION}</span>
+          <div className="profile-picker">
+            <button className="current-profile" aria-expanded={profilesOpen} onClick={()=>setProfilesOpen(!profilesOpen)} title="切换或管理存档">
+              <UiIcon name="people"/><strong>{profile.name}</strong><UiIcon name="down"/>
+            </button>
+            {profilesOpen && <div className="profile-menu">
+              <b>切换存档</b>
+              {listProfiles().map(item=><button key={item.id} className={item.id===profile.id?'chosen':''} onClick={()=>{
+                setProfilesOpen(false)
+                if (item.id===profile.id) return
+                if (!window.confirm('切换到「'+item.name+'」将重新加载页面，未保存的修改会丢失。确认切换？')) return
+                if(setCurrentProfile(item.id)) window.location.reload()
+              }}><span>{item.name}</span><small>Lv.{item.synchroLevel}</small></button>)}
+              <Link to="/profiles" onClick={()=>setProfilesOpen(false)}>管理存档 <UiIcon name="arrow"/></Link>
+            </div>}
+          </div>
         </div>
       </div>
 
@@ -191,7 +217,7 @@ export default function TopNav() {
           </nav>
         </div>
       ) : null}
-      {roleActive && <nav className="role-subnav" aria-label={t('角色管理')}>
+      {roleActive && pathname!=="/" && <nav className="role-subnav" aria-label={t('角色管理')}>
         <NavLink to="/" end>{t('角色列表')}</NavLink>
         <NavLink to="/my-nikke">{t('我的妮姬')}</NavLink>
       </nav>}

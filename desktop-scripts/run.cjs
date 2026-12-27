@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
-const cache=process.env.NIKKE_CACHE_DIR || path.resolve(root,'..','codex temp','nikke-desktop');
+const cache=process.env.NIKKE_CACHE_DIR || path.join(root,'.cache');
 const temp=path.join(cache,'temp'); fs.mkdirSync(temp,{recursive:true});
 const env={...process.env,TEMP:temp,TMP:temp,ELECTRON_CACHE:path.join(cache,'electron'),ELECTRON_BUILDER_CACHE:path.join(cache,'electron-builder'),npm_config_cache:path.join(cache,'npm')};
 delete env.ELECTRON_RUN_AS_NODE;

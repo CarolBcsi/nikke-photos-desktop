@@ -108,7 +108,7 @@ function SchemeEditor({ character, mode, initial, schemes, onClose, onSubmit }) 
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="dlg dlg-wide" role="dialog" aria-label={mode === 'create' ? t('新建方案') : t('编辑方案')}>
+      <div className="dlg dlg-wide scheme-editor" role="dialog" aria-label={mode === 'create' ? t('新建方案') : t('编辑方案')}>
         <div className="dlg-head">
           <h2>{mode === 'create' ? t('新建方案') : t('编辑方案')}</h2>
           <button type="button" className="dlg-x" onClick={onClose} aria-label={t('关闭')}>×</button>

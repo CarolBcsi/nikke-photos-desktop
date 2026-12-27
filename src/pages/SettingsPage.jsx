@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { setZoom, getZoom, zoomOptions, subscribeZoom } from '../lib/uiZoom.js'
 import { Link } from 'react-router-dom'
 import { setSoundsEnabled, soundsEnabled } from '../lib/uiSound.js'
 import { effectEnabled, setEffectEnabled, subscribeMotionPreference, systemReducesMotion } from '../lib/motionPreference.js'
@@ -31,10 +32,18 @@ function MotionSetting({ effect, title, children }) {
 
 export default function SettingsPage() {
   const systemReduced = useSyncExternalStore(subscribeMotionPreference, systemReducesMotion)
-  return <main className="page">
+  const zoom=useSyncExternalStore(subscribeZoom,getZoom)
+  return <main className="page settings-layout">
     <div className="page-head"><h1>设置</h1><Link className="btn" to="/my">返回更多</Link></div>
+    <div className="settings-cols">
+    <section><h2>外观与偏好</h2>
+      <label className="panel settings-sounds"><div><h2>界面缩放</h2><p className="config-note">Ctrl + 滚轮调整，Ctrl + 0 恢复 100%</p></div>
+        <select className="inp" value={zoom} onChange={e=>setZoom(+e.target.value)}>{zoomOptions.map(n=><option key={n} value={n}>{n}%</option>)}</select>
+      </label>
+      <h2>声音</h2>
     <SoundSetting group="interface" title="界面音效">播放按钮与选项音效，以及招募演出的音效和背景音乐。</SoundSetting>
     <SoundSetting group="wash" title="洗词条音效">显示洗练结果时，每条非空词条响一声，锁定词条也计入。采用新结果时播放变更音。</SoundSetting>
+    </section><section><h2>动画与特效</h2>
     <p className="config-note">{systemReduced
       ? '系统已开启「减少动态效果」，以下动画已暂停。你的开关选择会保留。'
       : '系统开启「减少动态效果」时，以下动画会自动暂停。'}</p>
@@ -42,5 +51,6 @@ export default function SettingsPage() {
     <MotionSetting effect="recruit" title="招募演出动画">播放卡池背景影片和招募演出。关闭后直接显示招募结果。</MotionSetting>
     <MotionSetting effect="wash" title="装备洗练动画">逐条揭晓洗练结果。关闭后同时显示本轮全部词条。</MotionSetting>
     <MotionSetting effect="interface" title="界面过渡动画">控制页面过渡和平滑滚动。</MotionSetting>
+    </section></div>
   </main>
 }

@@ -25,9 +25,12 @@
   display: grid;
   gap: 10px;
   min-width: 0;
-  /* 表格改自然宽度后可能比容器宽：滚动发生在这里，表格自身保持完整（导出的就是它） */
-  overflow-x: auto;
+  grid-template-columns: minmax(0, 1fr);
   padding-bottom: 2px;
+}
+
+.st-scroll {
+  overflow-x: auto;
 }
 
 .stats-head {
@@ -381,3 +384,49 @@
     flex: 0 0 auto;
   }
 }
+
+/* NIKKE Photos Plus */
+.st-sheet.plus-sheet{border:1px solid #d7dfe5;border-radius:9px;overflow:hidden;color:#28323a;background:white}
+.plus-sheet .st-table{border-collapse:separate;border-spacing:0}
+.plus-sheet .st-table :is(td,th){border:0;border-right:1px solid #edf0f3;border-bottom:1px solid #eef1f4;padding:1px 7px;height:31px;box-sizing:border-box;vertical-align:middle;line-height:1.15}
+.plus-sheet .st-table tr :last-child:is(th,td){border-right:0}
+.plus-sheet .st-table tr:last-child td{border-bottom:0}
+.plus-sheet .st-table thead th{background:#eef2f5;color:#596877;font-size:14px;font-weight:800;text-align:center;height:32px}
+.plus-sheet .st-name{min-width:177px;text-align:left;font-size:13px;padding-left:5px;letter-spacing:.1px}
+.plus-sheet .st-name img{border-radius:4px}
+.plus-sheet .st-table .st-cell{font-size:13px;letter-spacing:-.15px;min-width:79px;text-align:center;color:#27333c}
+.plus-sheet .st-table .st-cell.is-blue,.plus-sheet .st-table .st-cell.is-max{color:#0085ae;background:transparent;font-weight:800}
+.plus-sheet .st-table .st-cell.np-growth{min-width:0;padding:1px 5px;color:#9aa7b4}
+.plus-sheet .st-table .st-tier{font-size:13px;min-width:53px;text-align:center}
+.plus-sheet .st-row:hover td{background-color:#f3f9fd}
+.plus-sheet .np-stars{display:inline-flex;align-items:center;min-width:55px;vertical-align:middle}
+.plus-sheet .np-stars>img{width:13px;height:13px;margin-right:-1px}
+.plus-sheet .np-stars b{position:relative;width:20px;height:21px;margin-left:1px;display:inline-flex;align-items:center;justify-content:center;color:white;font-family:Bahnschrift,sans-serif}
+.plus-sheet .np-stars b img{position:absolute;inset:0;height:100%;width:100%}
+.plus-sheet .np-stars b span{position:relative;letter-spacing:-.5px}
+.plus-sheet .np-fav-pill{border-radius:8px;color:white;font:700 10px/13px Arial,sans-serif;display:inline-flex;justify-content:center;padding:0 3px;box-shadow:inset 0 1px 2px #ffffff65}
+.plus-sheet .np-fav-pill span{width:10px;text-align:center}
+.plus-sheet .np-round-skill{display:inline-block;vertical-align:middle;position:relative;margin:0 2px;width:25px;height:25px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.plus-sheet .np-round-skill img{position:absolute;left:3px;top:2px;width:18px;height:18px;object-fit:contain;filter:brightness(0) invert(1)}
+.plus-sheet .np-round-skill b{position:absolute;right:-1px;bottom:-1px;background:#17191e;border-radius:7px;border:1px solid #fff9;min-width:13px;padding:0 1px;box-sizing:border-box;font:700 10px/11px Bahnschrift,Arial,sans-serif;letter-spacing:-.4px}
+.stats-filters { display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--text-2); font-size:13px }
+.stats-filters .inp { width:auto; height:36px }
+.plus-sheet .st-name img { width:27px; height:27px; margin-right:8px; vertical-align:middle; object-fit:cover }
+.plus-sheet th button { background:none; padding:0; border:0; color:inherit; font:inherit; cursor:pointer; width:100% }
+.plus-sheet th[aria-sort], .plus-sheet th button:hover { color:#007da5 }
+.plus-sheet th[aria-sort="ascending"] button::after { content:' ↑' }
+.plus-sheet th[aria-sort="descending"] button::after { content:' ↓' }
+
+.st-display { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; padding:3px 12px; border:1px solid var(--border); border-radius:9px; background:var(--bg-2) }
+.st-display label { display:flex; gap:5px; align-items:center; cursor:pointer; min-height:28px; color:var(--text) }
+.st-display input { margin:0; accent-color:var(--primary); cursor:pointer }
+.plus-sheet .st-inspect { background:none; padding:0; color:inherit; font:inherit; border:0; vertical-align:middle; opacity:1 }
+.plus-sheet .st-inspect:enabled { cursor:pointer }
+.plus-sheet .st-table .st-combat { font:700 13px Bahnschrift,Arial,sans-serif; color:#2357c9; background:#f4f8ff }
+.plus-sheet .st-table .st-col-affection { background:#fff1f5; color:#bf2450 }
+.plus-sheet .st-affection { display:inline-block; background:#fff1f5; color:#bf2450; border:1px solid #ffccd9; padding:2px 5px; border-radius:6px; font:700 12px Arial,sans-serif }
+.plus-sheet .st-table .st-col-gear { background:#f2efff; color:#6846b6 }
+.plus-sheet .st-gear-grid { display:grid; grid-template-columns:repeat(2,54px); gap:3px; margin:3px 0 }
+.st-gear { display:grid; grid-template-columns:28px 1fr; grid-template-rows:13px 13px; align-items:center; background:#f2efff; border:1px solid #e3ddfb; border-radius:5px; color:#6440ae; font:600 10px Arial,sans-serif }
+.st-gear img,.st-gear span { grid-row:span 2; width:26px; max-height:26px; object-fit:contain }
+.st-gear small { font:inherit }

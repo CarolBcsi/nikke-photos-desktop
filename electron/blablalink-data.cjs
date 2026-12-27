@@ -103,4 +103,79 @@ async function collectAccountData({request, readOpenId, identity, signal, onProg
   checkAbort(signal);
   return {...account, exportedAt:new Date().toISOString()};
 }
-module.exports = {WEB_URL, API_ORIGIN, ENDPOINTS, checkAbort, readIdentity, collectAccountData};
+// NIKKE Photos Plus · 公开主页查询与官方登录使用不同的请求通道。
+async function publicRosters(link, signal, fetcher = fetch) {
+  let url;
+  try { url = new URL(link); }
+  catch { throw new Error('请输入完整的 BlaBlaLink 个人主页链接'); }
+  const token = url.searchParams.get('openid') || '';
+  const raw = Buffer.from(token, 'base64').toString();
+  const canonical = Buffer.from(raw).toString('base64');
+  if (url.origin !== 'https://www.blablalink.com' || url.username || url.password ||
+      !/^\/user\/?$/.test(url.pathname) || !/^29080-\d{1,24}$/.test(raw) ||
+      canonical.replace(/=+$/, '') !== token.replace(/={1,2}$/, '')) {
+    throw new Error('NIKKE 主页链接格式错误，请使用带 openid 的个人主页链接。');
+  }
+  const id = raw.slice(6);
+  const endpoint = 'https://nikke-api.pages.dev/api/user/' + encodeURIComponent(canonical) + '/roster';
+  const timeout = AbortSignal.timeout(75000);
+  const combined = AbortSignal.any([timeout, signal]);
+  let payload;
+  try {
+    const response = await fetcher(endpoint, {
+      method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
+      headers: { Accept: 'application/json' }, signal: combined,
+    });
+    if (response.status === 404) throw new Error('未找到角色，请检查个人资料与妮姬列表是否公开。');
+    if (response.status === 429) throw new Error('公开服务限流，请稍后再试。');
+    if (!response.ok) throw new Error('公开查询失败（HTTP ' + response.status + '）');
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > 32 * 1024 * 1024) throw new Error('公开查询响应过大，已停止读取。');
+      chunks.push(chunk);
+    }
+    // 保留 JSON 中超出安全整数范围的账号标识。
+    payload = JSON.parse(Buffer.concat(chunks).toString(), (key, value, context) =>
+      key === 'intlOpenId' && typeof value === 'number' ? context.source : value);
+  } catch (error) {
+    checkAbort(signal);
+    if (timeout.aborted) throw new Error('公开查询超时，请稍后重试。');
+    if (error instanceof TypeError || error instanceof SyntaxError) throw new Error('无法读取 nikke-api.pages.dev 返回的数据，请稍后重试。');
+    throw error;
+  }
+  checkAbort(signal);
+  if (String(payload?.intlOpenId ?? '').replace(/^29080-/, '') !== id) throw new Error('返回的账号与链接不一致，已停止更新。');
+  if (!Array.isArray(payload.areas)) throw new Error('公开查询返回格式异常。');
+  const areas = payload.areas.filter(area => area?.characters?.length);
+  if (!areas.length) throw new Error('没有可读取的公开妮姬，请检查公开设置。');
+  const seen = new Set();
+  return areas.map(area => {
+    const areaId = String(area.area);
+    if (!/^\d{1,8}$/.test(areaId) || seen.has(areaId) || !Array.isArray(area.characters) || !Array.isArray(area.details)) {
+      throw new Error('区服或角色列表异常。');
+    }
+    seen.add(areaId);
+    const rows = new Map(area.characters.map(c => [String(c.name_code), c]));
+    const codes = new Set();
+    const details = area.details.map(detail => {
+      const code = String(detail.name_code);
+      if (!/^\d+$/.test(code) || codes.has(code) || !rows.has(code)) throw new Error('角色详情与列表不一致。');
+      codes.add(code);
+      const merged = { ...rows.get(code), ...detail };
+      if (['skill1_lv', 'skill2_lv', 'ulti_skill_lv'].some(key => !Number.isInteger(Number(merged[key])) || merged[key] < 1 || merged[key] > 10)) {
+        throw new Error('技能数据不完整，已停止更新。');
+      }
+      return merged;
+    });
+    if (rows.size !== area.characters.length || codes.size !== rows.size) throw new Error('角色详情不完整，已停止更新。');
+    const levels = new Map([...rows].map(([code, c]) => [code, c.lv]));
+    const account = toBlablaAccountExport({ character_details: details, state_effects: area.stateEffects }, {
+      areaId, levels, outpost: area.outpost, profileName: 'BLA ' + areaId + ' · ' + id.slice(-4), warnings: [],
+    });
+    return { ...account, exportedAt: new Date().toISOString(), sourceUrl: 'https://www.blablalink.com/user?openid=' + encodeURIComponent(canonical) };
+  });
+}
+
+module.exports = {publicRosters, WEB_URL, API_ORIGIN, ENDPOINTS, checkAbort, readIdentity, collectAccountData};

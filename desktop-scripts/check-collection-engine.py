@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import tempfile
+import numpy as np
 from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
@@ -44,7 +45,8 @@ class FakeService:
         else:assert (x>1150 and y<115) or (1260<=x<=1470 and 250<=y<=750);self.page='detail'
         return Job()
 class FakePages:
-    image=None
+    image=np.full((1080,1920,3),240,dtype=np.uint8)
+    def filter_state(self):return (False,(),False)
     def __init__(self,s):self.s=s
     def reset(self):pass
     def page(self):return self.s.page
@@ -74,7 +76,7 @@ class TestCollector(engine.Collector):
     def wait(self,predicate,label,**kwargs):
         self.wait_calls.append((label,kwargs))
         return super().wait(predicate,label,**kwargs)
-    def wait_popup(self,timeout=20):self.wait(lambda:self.pages.page() in ('overload','non_overload','equipment_unknown'),'popup',initial=0,confirmations=1,record=False)
+    def wait_popup(self,timeout=20,slot_box=None):self.wait(lambda:self.pages.page() in ('overload','non_overload','equipment_unknown'),'popup',initial=0,confirmations=1,record=False)
 
 saved_sleep=engine.time.sleep;saved_candidates=engine.candidates
 engine.time.sleep=lambda _:None
@@ -123,9 +125,61 @@ try:
         resumed.run()
     history=[json.loads(line)['action'] for line in (run_dir/'actions.jsonl').read_text('utf-8').splitlines()]
     assert history[0]=='清空搜索',history
+    assert not any(kind=='frame' for kind,_ in resumed.events)
     assert resumed.state['phase']=='completed' and resumed.s.page=='hall',resumed.state
     assert [value for kind,value,*_ in resumed.s.inputs if kind=='text']==['红莲']
     assert [data['slot'] for kind,data in resumed.events if kind=='equipment']==[slot for slot,_,_ in engine.SLOTS]
+    # A missed burst click and a menu that stays open after clearing must both
+    # be resolved before the first query.
+    class FilterService(InterruptedSearchService):
+        stages=(1,3)
+        funnel=True
+        missed=False
+        def post_click(self,x,y):
+            if self.page=='list' and 742<x<935 and 194<y<245:
+                assert abs(x-(706+66*self.stages[0]))<20
+                if self.missed:self.stages=self.stages[1:]
+                self.missed=True
+            elif self.page=='list' and 1074<x<1250 and 200<y<238:
+                assert not self.stages and self.funnel
+                self.page='filter_menu'
+            elif self.page=='filter_menu':
+                if self.funnel:
+                    assert 1156<x<1250 and 234<y<272
+                    self.funnel=False
+                else:
+                    assert y<190
+                    self.page='list'
+            else:
+                assert not self.stages and not self.funnel
+                return super().post_click(x,y)
+            return Job()
+    class FilterPages(FakePages):
+        def filter_state(self):return (self.s.page=='filter_menu',self.s.stages,self.s.funnel)
+    run_dir=folder/'filters'
+    run_dir.mkdir()
+    filtered=TestCollector(resumed.request,run_dir)
+    filtered.service_factory=FilterService
+    filtered.pages_factory=FilterPages
+    with patch.object(engine,'candidates',return_value=[{'box':[80,389,128,218]}]):
+        filtered.run()
+    assert filtered.state['phase']=='completed' and not filtered.s.funnel,filtered.state
+    assert [value for kind,value,*_ in filtered.s.inputs if kind=='text']==['红莲']
+    class StuckFilter(InterruptedSearchService):
+        stages=(2,)
+        funnel=False
+        def post_click(self,x,y):
+            assert 807<x<870 and 194<y<245
+            self.inputs.append(('click',x,y))
+            return Job()
+    run_dir=folder/'filter-stuck'
+    run_dir.mkdir()
+    stuck=TestCollector(resumed.request,run_dir)
+    stuck.service_factory=StuckFilter
+    stuck.pages_factory=FilterPages
+    stuck.run()
+    assert len(stuck.s.inputs)==2 and '未确认筛选已恢复' in stuck.state['error'],stuck.state
+    assert not any(kind=='skipped' for kind,_ in stuck.events)
     # Transient blank frames follow submission; a later card must still be read.
     run_dir=folder/'search-results'
     run_dir.mkdir()
@@ -234,13 +288,13 @@ try:
             run.run()
         history=[json.loads(line) for line in (run_dir/'actions.jsonl').read_text('utf-8').splitlines()]
         toggles=[event for event in history if event.get('click',{}).get('targetBox') in engine.COLLECTIBLE_TOGGLE_BOXES]
-        assert len(toggles)==1 and toggles[0]['click']['targetBox']==box,(name,history)
+        assert len(toggles)==(1 if next_page=='detail' else 2) and all(t['click']['targetBox']==box for t in toggles),(name,history)
         assert sum(event['action']=='打开目标角色' for event in history)==1
         slots=[evt['slot'] for kind,evt in run.events if kind=='equipment']
         if next_page=='detail':
             assert run.state['phase']=='completed' and slots==[slot for slot,_,_ in engine.SLOTS],(name,run.state,slots)
         else:
-            assert run.state['phase']=='failed' and not slots and history[-1]==toggles[0],(name,run.state,history)
+            assert run.state['phase']=='failed' and not slots and history[-1]==toggles[-1],(name,run.state,history)
             assert '未确认装备栏' in run.state['error']
-    print(json.dumps({'passed':True,'fullAutomaticFlow':True,'skipAmbiguous':True,'nonT10':True,'unequipped':True,'returnedHall':True,'resumeNoDuplicate':True,'noDuplicateListVerification':True,'shortBoundedReturnPoll':True,'clickCoordinatesLogged':True,'wallpaperBothExits':True,'wallpaperTimeoutStopsAfterOneClick':True,'gameInputs':0,'evidence':str(folder)}))
+    print(json.dumps({'passed':True,'fullAutomaticFlow':True,'skipAmbiguous':True,'nonT10':True,'unequipped':True,'returnedHall':True,'resumeNoDuplicate':True,'noDuplicateListVerification':True,'shortBoundedReturnPoll':True,'clickCoordinatesLogged':True,'wallpaperBothExits':True,'wallpaperTimeoutStopsAfterOneVerifiedRetry':True,'gameInputs':0,'evidence':str(folder)}))
 finally:engine.time.sleep=saved_sleep;engine.candidates=saved_candidates

@@ -1,4 +1,5 @@
 // 更多：功能入口集合
+import UiIcon from '../components/UiIcon.jsx'
 import { Link } from 'react-router-dom'
 import { t } from '../lib/i18n.js'
 
@@ -38,13 +39,15 @@ export default function MyPage() {
           <div className="desc">{t('常用功能入口')}</div>
         </div>
       </div>
-      <div className="my-grid">
-        {ENTRIES.map((entry) => (
-          <Link key={entry.to} className="my-card" to={entry.to}>
-            <b>{t(entry.title)}</b>
-            <span>{t(entry.desc)}</span>
-          </Link>
-        ))}
+      <div className="more-columns">
+        {[['档案与数据',[4,1,5]],['个性化设置',[0,3,6]],['软件信息',[7,2]]].map(([name,items])=>
+          <section key={name}><h2>{name}</h2>{items.map(i=>{
+            const entry=ENTRIES[i]
+            return <Link key={entry.to} className="my-card" to={entry.to}>
+              <UiIcon name={['grid','cube','book','plus','people','arrow','edit','spark'][i]}/>
+              <div><b>{t(entry.title)}</b><span>{t(entry.desc)}</span></div>
+            </Link>
+          })}</section>)}
       </div>
       <div className="my-contact">
         <p>作者：B站 <a href="https://space.bilibili.com/1753455535" target="_blank" rel="noopener noreferrer">-小云雀来海-</a></p>

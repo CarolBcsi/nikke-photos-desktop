@@ -40,7 +40,7 @@ module.exports=async function({window:win,cacheRoot}) {
   await fill('本地测试妮姬无图');await submit();await until("!!document.querySelector('.custom-success')");
   let library=await readLibrary();const first=library.find(x=>x.nameCn==='本地测试妮姬无图');assert.ok(first.id.startsWith('custom-'));assert.equal(first.weapon_type,'');assert.equal(first.avatar,false);report.optionalImagesAndWeapon=true;
   const selected={element:['Water'],corporation:['TETRA'],class:['Supporter'],use_burst_skill:['Step2'],original_rare:['SSR']};
-  await js(`sessionStorage.setItem('nikke-photos:list-filters',${JSON.stringify(JSON.stringify({search:'本地测试妮姬无图',selected,toggles:{}}))})`);
+  await js(`localStorage.setItem('nikke-photos:list-filters:'+JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/index')).currentId,${JSON.stringify(JSON.stringify({search:'本地测试妮姬无图',selected,toggles:{}}))})`);
   await goto('/');await until(`!!document.querySelector('a[href="#/character/${first.id}"]')`);
   assert.equal(await js("document.querySelectorAll('.grid a.tile').length"),1);assert.match(await js("document.querySelector('.grid').innerText"),/自定义/);report.searchAndFiveFilters=true;
   await goto('/character/'+first.id);await until("!!document.querySelector('.np-card-art-placeholder')");
@@ -106,7 +106,7 @@ module.exports=async function({window:win,cacheRoot}) {
   await click(`document.querySelector('[data-custom-id="${first.id}"] .custom-delete').click()`);await until("!!document.querySelector('.dlg[aria-label=\"删除自定义妮姬\"]')");
   await click("[...document.querySelectorAll('.dlg-foot button')].find(e=>e.textContent==='删除此自定义妮姬').click()");await until(`!document.querySelector('[data-custom-id="${first.id}"]') && !!document.querySelector('[data-deleted-id="${first.id}"]')`);report.customDeletion=true;
   assert.equal(await js("JSON.stringify(Object.fromEntries(Object.entries({...localStorage}).filter(([key])=>key.startsWith('nikke-photos/profiles/'))))"),profileSnapshot);report.deleteKeepsAllProfiles=true;
-  await js(`sessionStorage.setItem('nikke-photos:list-filters',${JSON.stringify(JSON.stringify({search:'本地测试妮姬无图',selected:{},toggles:{}}))})`);
+  await js(`localStorage.setItem('nikke-photos:list-filters:'+JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/index')).currentId,${JSON.stringify(JSON.stringify({search:'本地测试妮姬无图',selected:{},toggles:{}}))})`);
   await goto('/');await until("!!document.querySelector('.toolbar .search')");assert.equal(await js(`!!document.querySelector('a[href="#/character/${first.id}"]')`),false);
   await goto('/data?code='+first.id);await until("!!document.querySelector('.data-workspace')");assert.equal(await js("!!document.querySelector('.form-grid')"),false);report.deletedHiddenFromEntry=true;
   await goto('/character/5005');await until("!!document.querySelector('.np-card')");assert.equal(await js("!!document.querySelector('.custom-delete')"),false);report.builtInStillWorks=true;

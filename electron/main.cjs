@@ -4,6 +4,10 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Readable } = require('node:stream');
 const project = path.resolve(__dirname, '..');
+if (!app.isPackaged) {
+  process.env.NIKKE_CACHE_DIR ||= path.join(project,'.cache');
+  process.env.NIKKE_DATA_HOME ||= path.join(project,'data');
+}
 // Session-only diagnostic launch. Never persist the override or accept it from renderer RPC.
 const printWindowOnly = !app.isPackaged && process.argv.includes('--printwindow-only');
 if(printWindowOnly)process.env.NIKKE_CAPTURE_POLICY='printwindow-only';
@@ -177,7 +181,9 @@ app.whenReady().then(async () => {
     const result=await dialog.showMessageBox(mainWindow,{type:'question',buttons:['取消','使用旧目录并重启'],defaultId:0,cancelId:0,message:'请先关闭使用该目录的旧版程序。',detail:'将直接使用你选择的旧目录，不复制或合并数据库；当前数据目录会原样保留。卸载也会保留这些数据。'});
     if(result.response!==1)return;
     try{writeLocation(storageHome,picked.filePaths[0]);app.relaunch();app.quit()}catch(error){dialog.showErrorBox('未切换数据目录',error.message)}
-  }}]:[]),{type:'separator'},{role:'quit',label:'退出'}]},{label:'视图',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'},{role:'toggleDevTools'}]}]));
+  }}]:[]),{type:'separator'},{role:'quit',label:'退出'}]},{label:'视图',submenu:[...[
+    ['恢复默认大小','CmdOrCtrl+0',0],['放大','CmdOrCtrl+=',1],['缩小','CmdOrCtrl+-',-1]
+  ].map(([label,accelerator,step])=>({label,accelerator,click:()=>mainWindow.webContents.send('ui-zoom-step',step)})),{role:'togglefullscreen'},{role:'toggleDevTools'}]}]));
   if(printWindowOnly){
     mainWindow.on('page-title-updated',event=>{event.preventDefault();mainWindow.setTitle('NIKKE Photos · 备用截图专用测试 · FramePool 已禁用')});
     log('Capture policy: printwindow-only; FramePool disabled for this session');

@@ -99,6 +99,7 @@ export default function EquipmentFields({ character, value, displays, onPatch: s
               <span className="equip-title">
                 {display?.tier && display.icon && <img src={display.icon} alt=""/>}
                 <strong>{tData(slotLabel)}</strong>
+                  {hasAffix&&<small className="gear-score">{lines.reduce((n,line)=>n+Number(line?.level||0),0)} 阶</small>}
                 <button
                   type="button"
                   className="mini-btn"
@@ -152,7 +153,7 @@ export default function EquipmentFields({ character, value, displays, onPatch: s
                 ? lineValue.level
                 : ''
               return (
-                <div className="affix-row" key={lineIndex}>
+                <div className="affix-row" data-rank={lineValue?.level>=15?"max":lineValue?.level>=11?"high":""} key={lineIndex}>
                   <select
                     className="inp inp-sm"
                     aria-label={`${slotLabel}第${lineIndex + 1}条词条`}

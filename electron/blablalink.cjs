@@ -1,7 +1,7 @@
 'use strict';
 
 const {randomUUID} = require('node:crypto');
-const {WEB_URL, API_ORIGIN, ENDPOINTS, checkAbort, readIdentity, collectAccountData} = require('./blablalink-data.cjs');
+const {WEB_URL, API_ORIGIN, ENDPOINTS, checkAbort, readIdentity, collectAccountData, publicRosters} = require('./blablalink-data.cjs');
 const SESSION_PARTITION = 'nikke-blablalink-account';
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
@@ -195,6 +195,12 @@ function createBlablaService({BrowserWindow, session, Menu, parent, onProgress =
         return {id:selection.id, areaId:identity.areaId, profileName:identity.roleName || '未返回昵称'};
       });
     },
+    publicProfile(link) {
+      return operation(signal => {
+        emit('正在通过 nikke-api.pages.dev 查询公开区服与角色…');
+        return publicRosters(link, signal);
+      });
+    },
     collect(id) {
       return operation(async signal => {
         if (!selection || selection.id !== id) throw new Error('请先读取并确认账号与区服。');
@@ -236,6 +242,7 @@ function registerBlabla({ipcMain, requireSender, service}) {
   const handlers = {
     open:() => service.openLogin(),
     inspect:() => service.inspect(),
+    publicProfile:link => service.publicProfile(link),
     collect:id => service.collect(id),
     cancel:() => service.cancel(),
     logout:() => service.logout(),

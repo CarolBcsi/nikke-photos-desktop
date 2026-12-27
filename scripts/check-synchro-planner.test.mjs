@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HOURS, baseRates, emptyPlanner, parsePlanner, decodePlanner, levelCost, totalCost, reachLevel, chooseBoxes, openingPlan, allocateChoices, analyzePlanner } from '../src/lib/synchroPlanner.js'
+import { savePlannerDraft, STORAGE_KEY } from '../src/lib/plannerStorage.js'
+import { readPlannerDraft, switchPlannerInventory, HOURS, baseRates, emptyPlanner, parsePlanner, decodePlanner, levelCost, totalCost, reachLevel, chooseBoxes, openingPlan, allocateChoices, analyzePlanner } from '../src/lib/synchroPlanner.js'
 
 test('Prydwen 分段：跨档逐级累计，不拿当前单级成本乘级数', () => {
   assert.deepEqual(levelCost(350), [3809800, 50478800, 10000])
@@ -108,4 +109,36 @@ test('三资源共同上限、特殊箱独立计算且不重复计入目标方�
   assert.equal(result.plans[0][2].deficit,1000)
   assert.equal(result.catchHours[2],10)
   assert.equal(input.monthly,1)
+})
+
+test('公共库存原样保留，独立库存按档案复制、初始化和恢复', t => {
+  const items = new Map()
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => original ? Object.defineProperty(globalThis, 'localStorage', original) : delete globalThis.localStorage)
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+  } })
+  const shared = { ...emptyPlanner(), base: '483', cash: ['7M', '0', '100'], monthly: '10', reserve: false }
+  items.set(STORAGE_KEY, JSON.stringify(shared))
+  assert.deepEqual(readPlannerDraft('a').form, shared)
+  switchPlannerInventory('a', 'copy')
+  assert.deepEqual(readPlannerDraft('a').form, shared)
+  const own = { ...shared, choice: '22', base: '400' }
+  savePlannerDraft('a', true, own)
+  assert.deepEqual(readPlannerDraft('b').form, shared)
+  switchPlannerInventory('b', 'empty')
+  assert.deepEqual(readPlannerDraft('b').form, emptyPlanner())
+  switchPlannerInventory('a', 'shared')
+  assert.deepEqual(readPlannerDraft('a').form, shared)
+  savePlannerDraft('a', false, { ...shared, base: '500' })
+  switchPlannerInventory('a', 'private')
+  assert.deepEqual(readPlannerDraft('a').form, own)
+  assert.equal(readPlannerDraft('c').form.base, '500')
+  assert.equal(readPlannerDraft('b').form.base, '1')
+  items.set(STORAGE_KEY, '{broken')
+  assert.match(readPlannerDraft('c').error, /无法恢复/)
+  assert.throws(() => switchPlannerInventory('a', 'shared'))
+  assert.deepEqual(readPlannerDraft('a').form, own)
+  assert.equal(items.get(STORAGE_KEY), '{broken')
 })

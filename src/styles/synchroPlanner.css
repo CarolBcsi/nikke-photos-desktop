@@ -21,3 +21,11 @@
 @media (max-width:1100px) { .syn-layout { grid-template-columns: 300px minmax(0,1fr); gap: 14px; }.syn-card { padding: 16px; }.syn-plan-grid { grid-template-columns: 1fr; }.syn-analysis-row { grid-template-columns: 75px minmax(0,1fr); }.syn-catch { grid-column: 2; border-left: 0; padding-left: 0; }.syn-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width:780px) { .synchro-planner { padding: 12px; }.syn-layout { grid-template-columns: 1fr; }.syn-hero { padding: 20px; align-items: start; flex-direction: column; }.syn-hero h1 { font-size: 24px; }.syn-inventory { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }.syn-inventory .syn-card { min-width: 0; }.syn-chart { gap: 12px; padding-left: 0; padding-right: 0; }.syn-costs { min-width: 400px; } }
 @media (max-width:600px) { .syn-inventory { display: block; }.syn-chart > small { display: none; }.syn-analysis-row { gap: 12px; grid-template-columns: 75px minmax(0,1fr); } }
+
+.syn-scope, .syn-scope > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.syn-scope { margin: 0 0 18px; padding: 12px 18px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; gap: 12px 20px; font-size: 14px; overflow-wrap: anywhere; }
+.syn-scope span, .syn-scope small { color: var(--text-2); font-size: 13px; }
+.syn-scope [role=group] { padding: 3px; gap: 2px; background: var(--bg); border-radius: 8px; }
+.syn-scope [aria-pressed] { border: none; border-radius: 6px; color: var(--text-2); background: transparent; padding: 7px 14px; font: inherit; cursor: pointer; }
+.syn-scope [aria-pressed=true] { color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.syn-init { width: 100%; padding-top: 12px; border-top: 1px solid var(--border); }

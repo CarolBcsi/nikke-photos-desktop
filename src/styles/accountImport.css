@@ -49,3 +49,7 @@
 .blabla-identity dt {font-size:12px;color:var(--text-2)}
 .blabla-identity dd {margin:5px 0;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:500px){.blabla-import{padding:12px}.blabla-actions .btn{width:100%}}
+.public-roster { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.public-roster p { margin:0; color:var(--text-2); line-height:1.6; font-size:13px }
+.public-roster .blabla-actions { margin:0 0 14px }
+.blabla-import summary { cursor:pointer; font-weight:600; color:var(--primary-strong) }

@@ -121,14 +121,14 @@ function ForecastTable({ rows, levels, units, expanded, onExpand }) {
   </div>
 }
 
-function ForecastResults({ units, rows, target }) {
+function ForecastResults({ profile, units, rows, target }) {
   const start = rows[0].level
   const [end, setEnd] = useState(String(Math.min(MAX_LEVEL, start + 60)))
   const [step, setStep] = useState('10')
   const [extra, setExtra] = useState('')
   const [picked, setPicked] = useState(null)
   const [expanded, setExpanded] = useState(null)
-  const { levels, error } = levelSelection(start, end, step, extra)
+  const { levels, error, specified } = levelSelection(start, end, step, extra)
   const points = useMemo(() => rows.map(row => ({ ...row, ...summarizePower(row.total, target) })), [rows, target])
   const visible = levels && picked ? [...new Set([...levels, picked])].sort((a, b) => a - b) : levels
   function inspect(level) {
@@ -145,21 +145,21 @@ function ForecastResults({ units, rows, target }) {
         <div className="cp-fields cp-forecast-controls">
           <label>目标等级 <input aria-label="预测目标等级" className="cp-input" inputMode="numeric" value={end}
             onChange={e => { setEnd(e.target.value); setPicked(null); setExpanded(null) }}/></label>
-          <label>间隔 <input aria-label="预测等级间隔" className="cp-input" inputMode="numeric" value={step}
+          <label>间隔 <input aria-label="预测等级间隔" className="cp-input" inputMode="numeric" value={step} disabled={specified}
             onChange={e => { setStep(e.target.value); setPicked(null); setExpanded(null) }}/></label>
-          <label>指定等级 <input aria-label="额外预测等级" className="cp-input" value={extra} placeholder="多个等级用逗号分隔"
+          <label>指定等级 <input aria-label="指定等级" className="cp-input" value={extra} placeholder="多个等级用逗号分隔"
             onChange={e => { setExtra(e.target.value); setPicked(null); setExpanded(null) }}/></label>
         </div>
         {error ? <p role="alert">{error}</p> : <>
           {visible.length > 1 ? <Trend rows={points.slice(0, visible.at(-1) - start + 1)} target={target}/>
             : <p>{start === MAX_LEVEL ? '当前已达预测上限 1000 级。' : '提高目标等级可查看趋势。'}</p>}
-          <p>间隔只影响表格。点击反推等级或展开表格行，可查看该级的升级资源和队员明细。收起行后恢复目标等级。</p>
+          <p>{specified ? "表格按指定等级显示，清空后恢复间隔。" : "间隔只影响表格，填写指定等级可替代间隔。"}点击反推等级或展开表格行，可查看该级的升级资源和队员明细。收起行后恢复目标等级。</p>
         </>}
       </div>
       <Goals rows={points} target={target} inspect={error ? null : inspect}/>
     </div>
     {!error && <>
-      <PowerResources points={points} level={expanded ?? Number(end)}/>
+      <PowerResources profile={profile} points={points} level={expanded ?? Number(end)}/>
       <ForecastTable rows={points} levels={visible} units={units} expanded={expanded} onExpand={setExpanded}/>
     </>}
   </>
@@ -177,14 +177,14 @@ export default function PowerForecast({ profile, members, theory, edits, target 
     return { id, character, name: character ? displayName(character) : '角色不可用', record,
       fixed: current === start ? undefined : current, actual, source, personalLevel }
   }), [members, profile, theory, edits, personal, start])
-  const shared = { units, research: profile.research, start, target, theory, personal, setPersonal }
+  const shared = { profile, units, research: profile.research, start, target, theory, personal, setPersonal }
   return <>
     <PowerPanel {...shared}/>
     <PowerPanel {...shared} growth/>
   </>
 }
 
-function PowerPanel({ units, research, start, target, theory, personal, setPersonal, growth }) {
+function PowerPanel({ profile, units, research, start, target, theory, personal, setPersonal, growth }) {
   const [open, setOpen] = useState(false)
   const calculate = growth ? rankPowerGrowth : projectSquad
   const result = useMemo(() => open && calculate(units, research, start), [open, units, research, start, calculate])
@@ -212,7 +212,7 @@ function PowerPanel({ units, research, start, target, theory, personal, setPerso
         {result.issues.some(list => list.length)
           ? <p>请先补齐或修正上述资料，再计算升级收益。<Link to="/profiles">查看存档研究等级</Link></p>
           : growth ? <PowerGrowth key={units.map(u => u.id).join('-')} units={units} result={result} target={target}/>
-            : <ForecastResults key={start} units={units} rows={result.rows} target={target}/>}
+            : <ForecastResults profile={profile} key={start} units={units} rows={result.rows} target={target}/>}
       </>)}
   </section>
 }

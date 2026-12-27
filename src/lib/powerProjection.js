@@ -34,13 +34,16 @@ export function projectSquad(units, research, start) {
 
 export function levelSelection(start, end, step, extra) {
   const inRange = value => /^\d+$/.test(value) && Number(value) >= start && Number(value) <= MAX_LEVEL
-  if (!inRange(end)) return { error: '目标等级须为 ' + start + '～1000 的整数' }
-  if (!/^\d+$/.test(step) || Number(step) < 1 || Number(step) > MAX_LEVEL) return { error: '等级间隔须为 1～1000 的整数' }
   const manual = extra.split(/[\s,，、;；]+/).filter(Boolean)
-  if (!manual.every(inRange)) return { error: '指定等级须为 ' + start + '～1000 的整数，多个等级用逗号或空格分隔' }
-  const levels = new Set([Number(end), ...manual.map(Number)])
-  for (let level = start; level <= Number(end); level += Number(step)) levels.add(level)
-  return { levels: [...levels].sort((a, b) => a - b) }
+  const specified = manual.length > 0
+  if (!inRange(end)) return { specified, error: '目标等级须为 ' + start + '～1000 的整数' }
+  if (!manual.every(inRange)) return { specified, error: '指定等级须为 ' + start + '～1000 的整数，多个等级用逗号或空格分隔' }
+  const levels = new Set([start, Number(end), ...manual.map(Number)])
+  if (!specified) {
+    if (!/^\d+$/.test(step) || Number(step) < 1 || Number(step) > MAX_LEVEL) return { error: '等级间隔须为 1～1000 的整数' }
+    for (let level = start + Number(step); level < Number(end); level += Number(step)) levels.add(level)
+  }
+  return { specified, levels: [...levels].sort((a, b) => a - b) }
 }
 
 export function pressureGoal(target, percent) {

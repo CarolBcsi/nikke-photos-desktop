@@ -1,7 +1,7 @@
 // A deliberately blocked OCR proves navigation intake doesn't wait for it.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{PNG}=require('pngjs');
 const {createCollection}=require('../electron/maanikke-collection.cjs'),{createScreenshotStore}=require('../electron/maanikke-screenshots.cjs');
-const project=path.resolve(__dirname,'..'),root=path.resolve(project,'../codex temp/nikke-desktop/automation-dev-copy/background-check-'+Date.now());
+const project=path.resolve(__dirname,'..'),root=path.resolve(process.env.NIKKE_CACHE_DIR||path.resolve(project,'../codex temp/nikke-desktop'),'automation-dev-copy/background-check-'+Date.now());
 const roster=JSON.parse(fs.readFileSync(path.join(project,'src/data/roster.json'))).characters;
 const codes=['桃乐丝','小红帽'].map(n=>roster.find(c=>c.nameCn===n).nameCode),slots=['head','chest','hands','legs'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -25,8 +25,8 @@ async function scenario(mode){
     for(const slot of slots)await send('equipment',{nameCode,slot,classification:'overload'},11);
     await send('characterBegin',{nameCode,index});
    }
-   for(const slot of slots){const ack=await send('equipment',{nameCode,slot,classification:'overload'},index+21);assert.equal(ack.queued,true)}
-   await send('character',{nameCode});
+   for(const slot of slots){const ack=await send('equipment',{nameCode,slot,classification:'overload',level:index},index+21);assert.equal(ack.queued,true)}
+   await send('character',{nameCode,timing:{seconds:7,frames:30,retries:1,waitSeconds:3,pngSeconds:.2}});
   }
   assert.equal(manager.status().pendingOCR,mode==='generation'?12:8);assert.ok(shots.stats().count>=8);
   await send('done',{returnedToLobby:true,inputRequests:10});
@@ -43,10 +43,13 @@ async function scenario(mode){
  await manager.start({nameCodes:codes,target:{hwnd:'123',pid:123}});const result=await manager.wait();
  assert.ok(returnedBeforeOcr);assert.equal(result.stage,mode==='stop'?'canceled':'completed');assert.equal(result.pendingOCR,0);
  for(let i=0;i<codes.length;i++){
-  assert.equal(result.draft[codes[i]].status,'complete');
+  assert.equal(result.draft[codes[i]].status,'complete');assert.equal(result.draft[codes[i]].equipment.head.level,i);
+  assert.ok(result.draft[codes[i]].timing.ocrSeconds>0);
   for(const slot of slots)assert.equal(result.draft[codes[i]].equipment[slot].rows[0].value,i+21,'Stale generation or wrong role results');
  }
  assert.ok(shots.stats().count>=8);assert.equal(shots.stats().activeTasks,0);
+ const edit=level=>manager.editLevel({runId:result.runId,nameCode:codes[0],slot:'head',level}).draft[codes[0]].equipment.head.level;
+ assert.equal(edit(5),5);assert.throws(()=>edit(6));assert.equal(edit(null),null);
  manager.reviewDone({runId:result.runId});
  assert.ok(shots.stats().count<=1,'Only a retained failure screenshot may remain');
  assert.equal(fs.readdirSync(path.join(result.folder,'spool')).filter(n=>/\.png$/.test(n)).length,0);

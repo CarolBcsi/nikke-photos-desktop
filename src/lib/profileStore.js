@@ -6,6 +6,7 @@
 //   - 范围真源在 fieldRanges.js，本文件只从这里取常量，不再自己写范围字面量
 //   - 读取旧存档时按版本迁移（profileMigrations.js），迁移前留原始副本
 //   - 写入前再过一次 sanitize 作为持久化边界的保险 —— 任何写入路径都跑不掉
+import { plannerInventoryKey } from './plannerStorage.js'
 import { FIELD_RANGES, fallbackOf, isInRange, isOutOfSpec } from './fieldRanges.js'
 import {
   CURRENT_DATA_VERSION,
@@ -329,6 +330,8 @@ export function deleteProfile(id) {
   writeIndex(index)
   try {
     localStorage.removeItem(DATA_KEY(id))
+    localStorage.removeItem(plannerInventoryKey(id))
+    localStorage.removeItem(publicBackupKey(id))
   } catch {
     // 忽略：数据键清理失败不影响可用性
   }
@@ -347,6 +350,14 @@ export function setCurrentProfile(id) {
 
 // ---- 对外：同步器等级（存档级全局唯一，改动即全体生效） ----
 export const getSynchroLevel = () => getCurrentProfile().synchroLevel
+
+export function loadFavoriteCodes(id) {
+  return new Set((localStorage.getItem('ui-stars:' + id) || '').split(',').filter(Boolean))
+}
+
+export function saveFavoriteCodes(id, codes) {
+  localStorage.setItem('ui-stars:' + id, [...codes].join(','))
+}
 
 export function setSynchroLevel(level) {
   const index = ensureIndex()
@@ -556,6 +567,8 @@ export function importIntoProfile(id, parsed) {
   const index = ensureIndex()
   const profile = index.profiles.find((item) => item.id === id)
   if (!profile) throw new Error('存档不存在')
+  // 普通覆盖导入可能换了游戏账号，旧主页不能再更新此档案。
+  delete profile.publicRoster
   profile.synchroLevel = parsed.synchroLevel
   profile.research = normalizeResearch(parsed.research)
   // 方案是「合并」而不是「覆盖」：本机已有的方案留着，导入的追加在后面（重名自动改名）
@@ -579,6 +592,61 @@ function recognizedImportCharacters(parsed) {
     characters: Object.fromEntries(recognized),
     unknown: [...new Set([...(parsed.unknown || []), ...entries.filter(([code]) => !known.has(code)).map(([code]) => code)])],
   }
+}
+
+const publicBackupKey = id => 'nikke.bla.previous.' + id
+export const readPublicBackup = id => localStorage.getItem(publicBackupKey(id))
+
+export function unlinkPublicRoster(id) {
+  const index = ensureIndex()
+  const profile = index.profiles.find(item => item.id === id)
+  if (!profile) throw new Error('存档不存在')
+  delete profile.publicRoster
+  writeIndex(index)
+  emit()
+}
+
+export function savePublicRoster(parsed, { url, area, id }) {
+  const index = ensureIndex()
+  const stamp = now()
+  const { characters, unknown } = recognizedImportCharacters(parsed)
+  assertEquipmentChanges({}, characters)
+  let profile = index.profiles.find(item => item.id === id)
+  let previous
+  let old
+  if (id) {
+    if (profile?.publicRoster?.url !== url || profile.publicRoster.area !== area) {
+      throw new Error('绑定的存档或区服已变化，请重新读取。')
+    }
+    previous = localStorage.getItem(DATA_KEY(id))
+    old = JSON.parse(previous)?.characters
+    if (!old || typeof old !== 'object' || Array.isArray(old)) throw new Error('原存档无法读取，已停止更新。')
+    const missing = Object.keys(old).filter(code => !code.startsWith('custom-') && !characters[code])
+    if (missing.length) throw new Error(`本次未返回原存档中的 ${missing.length} 名角色，已停止更新。`)
+    localStorage.setItem(publicBackupKey(id), exportProfile(id))
+  } else {
+    if (index.profiles.some(p => p.publicRoster?.url === url && p.publicRoster.area === area)) {
+      throw new Error('该账号和区服已绑定，请选择已有链接手动更新。')
+    }
+    profile = { id: newId(), name: parsed.name, remark: parsed.remark, createdAt: stamp, schemes: [], deletable: true }
+    index.profiles.push(profile)
+  }
+  profile.publicRoster = { url, area, time: stamp }
+  profile.synchroLevel = parsed.synchroLevel
+  profile.research = normalizeResearch(parsed.research)
+  profile.updatedAt = stamp
+  index.currentId = profile.id
+  // 角色和索引分开保存，索引提交失败时恢复原始数据。
+  writeCharacters(profile.id, { ...old, ...characters })
+  try {
+    writeIndex(index)
+  } catch (error) {
+    if (id) localStorage.setItem(DATA_KEY(id), previous)
+    else localStorage.removeItem(DATA_KEY(profile.id))
+    throw error
+  }
+  emit()
+  return { profile, imported: Object.keys(characters).length, unknown }
 }
 
 /** 新建存档并导入（名称 / 同步器等级由调用方在弹窗里确认，研究等级与方案取导入值） */

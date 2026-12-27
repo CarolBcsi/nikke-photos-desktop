@@ -145,6 +145,7 @@
 }
 .cp-forecast-controls label, .cp-goal label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .cp-forecast-controls .cp-input, .cp-goal .cp-input { width: 68px; height: 29px; }
+.cp-forecast-controls input:disabled { background: var(--bg-3); color: var(--text-3); cursor: not-allowed; }
 .cp-forecast-controls label:last-child, .cp-forecast-controls label:last-child input { flex: 1; min-width: 125px; }
 .cp-trend { margin-top: 18px; }
 .cp-trend .cp-row { justify-content: space-between; }

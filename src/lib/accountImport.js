@@ -251,7 +251,7 @@ export const parseAccountExport = (text) => {
   return parseAccountData(raw)
 }
 
-export const parseAccountData = (raw) => {
+export const parseAccountData = (raw, previousProfile) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('文件内容不是一个对象')
   const rawDetails = isBlablaDetailsExport(raw)
   if (rawDetails) {
@@ -296,7 +296,7 @@ export const parseAccountData = (raw) => {
   }
 
   // 职业、企业沿用默认值 1；通用研究不设默认值。
-  const research = defaultResearch()
+  const research = previousProfile ? structuredClone(previousProfile.research) : defaultResearch()
   for (const item of Array.isArray(raw.researches) ? raw.researches : []) {
     if (Number(item?.tid) === 1001) {
       const common = optionalNumber(item.lv)
@@ -314,7 +314,7 @@ export const parseAccountData = (raw) => {
   // 同步器等级：拿不到就预填最小值，交给确认弹窗让用户改
   const rawSynchro = asInt(raw.synchroLevel)
   const synchroReady = rawSynchro !== null && isInRange('synchro', rawSynchro)
-  const synchroLevel = synchroReady ? rawSynchro : FIELD_RANGES.synchro.min
+  const synchroLevel = synchroReady ? rawSynchro : (previousProfile?.synchroLevel ?? FIELD_RANGES.synchro.min)
   report.synchroFallback = !synchroReady
 
   const { name, truncated } = sanitizeProfileName(raw.profileName)
@@ -327,7 +327,7 @@ export const parseAccountData = (raw) => {
   report.notices = buildNotices(report, synchroLevel)
   const sourceWarnings = Array.isArray(raw.warnings) ? raw.warnings : []
   for (const warning of sourceWarnings.slice(0, 50)) {
-    if (typeof warning === 'string' && warning.trim()) report.notices.push(warning.slice(0, 500))
+    if (typeof warning === 'string' && warning.trim()) report.notices.push(previousProfile ? warning.slice(0, 500).replace('按现有导入规则预填为1', '缺失项保留原档案等级') : warning.slice(0, 500))
   }
   report.notices = [...new Set(report.notices)]
 

@@ -87,7 +87,7 @@ module.exports = async function checkReroll(window, cacheRoot) {
   assert.deepEqual(await redFrame.executeJavaScript("({storage:localStorage.getItem('nikke-tools:core-dust:v1'),dust:document.querySelector('#chipMulValue').textContent})"),redBefore);
   await web.executeJavaScript("document.querySelector('#tab-equipment-reroll').click()");
   assert.equal(await frame.executeJavaScript("document.querySelector('#result').textContent"),global.result);
-  assert.equal(await web.executeJavaScript('JSON.stringify({...localStorage})'),hostBefore);
+  await require('./check-tool-storage.cjs')(web, hostBefore, 'equipment-reroll')
 
   // Leave the whole tools route and return: opens the tools home; reroll draft is independent.
   await web.executeJavaScript("location.hash='/data'");
@@ -113,6 +113,7 @@ module.exports = async function checkReroll(window, cacheRoot) {
   fs.writeFileSync(path.join(cacheRoot,'workshop-smoke-dark.png'),(await web.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());
   await web.executeJavaScript("document.querySelector('.theme-toggle').click()");
   const strategy = await require('./check-strategy.cjs')(window,cacheRoot);
+  await web.executeJavaScript("document.querySelector('#tab-equipment-reroll').click()")
   const simulator = await require('./check-simulator.cjs')(window,cacheRoot);
   return {simulator,boundary,cases,global:{expected:entry.totalExpectedCost,equipments:4,finiteCandidateSearch:true},invalidInput:true,conditionLimit:true,redStateUnchanged:true,tabPreservesResult:true,draftRestored:true,theme:true,strategy};
 };

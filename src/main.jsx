@@ -5,9 +5,12 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/profiles.css'
 import App from './App.jsx'
+import './styles/desktop.css'
 import { initializeCustomNikkes } from './lib/customNikkeStore.js'
 import { initializeMotionPreference } from './lib/motionPreference.js'
 
+import { initZoom } from './lib/uiZoom.js'
+initZoom()
 initializeMotionPreference()
 // Resolve persistent local identities before any route reads a character ID.
 await initializeCustomNikkes().catch(error => console.warn('[自定义角色库]', error.message))

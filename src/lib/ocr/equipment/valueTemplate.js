@@ -464,7 +464,27 @@ export const matchEquipmentValueTemplate = async (observed, functionType, {
     fullOrdered?.[0] && { ...fullOrdered[0], method:'full-value', margin:(fullOrdered[1]?.rankScore??1)-fullOrdered[0].rankScore },
   ].filter(item=>item&&Number.isFinite(item.rankScore)&&Number.isFinite(item.score))
     .sort((a,b)=>a.rankScore-b.rankScore)
-  const nearest = !best ? alternatives[0] : null
+  let nearest = !best ? alternatives[0] : null
+  // 缩放后整串的像素容差容易把 8.29 的开口补成 6.88。独立检查小数点后两位，
+  // 只有两个数字都明确支持 29 时才纠正，无法分段时沿用原结果。
+  if ((best || nearest)?.value === 6.88) {
+    const target = glyphOrdered.find(item => item.value === 8.29)
+    const source = glyphOrdered.find(item => item.value === 6.88)
+    const digits = scoreSegmentedValueGlyphs(observed, target.mask)
+    const other = scoreSegmentedValueGlyphs(observed, source.mask)
+    if (digits.scores?.length === 5 && other.scores?.length === 5) {
+      const tenths = other.scores[2] - digits.scores[2]
+      const hundredths = other.scores[3] - digits.scores[3]
+      const lead = (tenths + hundredths) / 2
+      if (tenths > 0 && hundredths > 0 && lead >= VALUE_MATCH_TUNING.glyphMinMargin && target.score <= VALUE_MATCH_TUNING.glyphMaxScore) {
+        const accepted = digits.worst <= VALUE_MATCH_TUNING.glyphMaxScore
+        best = accepted ? target : null
+        method = accepted ? 'segmented-glyph' : ''
+        margin = accepted ? lead : 0
+        nearest = accepted ? null : { ...target, margin: lead, method: 'segmented-glyph' }
+      }
+    }
+  }
   const candidate = nearest ? {level:nearest.level,value:nearest.value,score:nearest.score,margin:nearest.margin,method:nearest.method} : null
   const summary = {
     level: best?.level ?? null,

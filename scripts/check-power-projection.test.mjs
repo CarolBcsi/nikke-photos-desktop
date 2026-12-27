@@ -37,8 +37,11 @@ test('incomplete data, invalid temporary values and unsupported levels never giv
   assert.equal(projectSquad([unit], research, 1000).rows.length, 1)
 })
 
-test('table includes both ends, unsorted extra levels and no duplicates, invalid input is visible', () => {
-  assert.deepEqual(levelSelection(406, '461', '20', '441、421，421 461,480').levels, [406,421,426,441,446,461,480])
+test('specified levels replace intervals, retain both ends and ignore the inactive step', () => {
+  assert.deepEqual(levelSelection(406, '461', '20', '441、421，421 461,480').levels, [406,421,441,461,480])
+  assert.deepEqual(levelSelection(414, '461', '10', '421,431,441,451,461').levels, [414,421,431,441,451,461])
+  assert.deepEqual(levelSelection(414, '461', '', '431').levels, [414,431,461])
+  assert.deepEqual(levelSelection(414, '461', '10', ' ， ').levels, [414,424,434,444,454,461])
   assert.deepEqual(levelSelection(1000, '1000', '10', '').levels, [1000])
   for (const args of [['405','1',''],['461','0',''],['461','1','405'],['461','1','1001'],['461','1','3e2'],['','5','']]) {
     assert.ok(levelSelection(406, ...args).error)

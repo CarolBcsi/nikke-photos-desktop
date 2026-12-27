@@ -24,12 +24,13 @@ const emptyLabel={non_overload:'非T10装备',unequipped:'未装备',unearned:'�
 const duration=ms=>{const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/60)}分${String(s%60).padStart(2,'0')}秒`}
 const rowText=row=>row.status==='empty'?emptyLabel[row.reason]||'空词条':row.status==='ok'?`${row.name} ${Number(row.value).toFixed(2)}%`:'未识别，待核对'
 
-export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeScreenshots=false}){
+export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeScreenshots=false,queueCode}){
  const collectionCharacters=BUILTIN_CHARACTERS.filter(isCnCharacter)
  const collectionCodes=new Set(collectionCharacters.map(c=>c.nameCode))
+ const queuedSelection=useRef(null)
  const [tab,setTab]=useState('select'),[query,setQuery]=useState(''),[selected,setSelected]=useState({}),[toggles,setToggles]=useState({collectible:false,overSpec:false}),[onlySelected,setOnlySelected]=useState(false)
  const [codes,setCodes]=useState([]),[status,setStatus]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[ready,setReady]=useState(false)
- const [keys,setKeys]=useState({pause:'F8',stop:'F9'}),[now,setNow]=useState(Date.now()),[resultFilter,setResultFilter]=useState('all'),[saveNote,setSaveNote]=useState(''),[archiveNotice,setArchiveNotice]=useState('')
+ const [keys,setKeys]=useState({pause:'F8',stop:'F9'}),[now,setNow]=useState(Date.now()),[resultFilter,setResultFilter]=useState({id:'all'}),[saveNote,setSaveNote]=useState(''),[archiveNotice,setArchiveNotice]=useState('')
  const revision=useRef(0),polling=useRef(false),activeCallback=useRef(onActive)
  activeCallback.current=onActive
  useEffect(()=>{
@@ -40,7 +41,15 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
     const [v,p]=await Promise.all([bridge.request('collectionStatus'),bridge.request('collectionPreferences')])
     if(!alive)return
     setStatus(v);activeCallback.current?.(!!v.active)
-    setCodes((v.active?v.nameCodes:p.nameCodes).filter(code=>collectionCodes.has(code)));setKeys(v.active?v.keys:p.keys);setReady(true)
+    const next=(v.active?v.nameCodes:p.nameCodes).filter(code=>collectionCodes.has(code))
+    if(queueCode && collectionCodes.has(queueCode)){
+      if(v.active) setArchiveNotice('采集正在运行，未修改当前队列。')
+      else {
+        if(!next.includes(queueCode)){next.push(queueCode);queuedSelection.current=next}
+        setArchiveNotice(displayName(byCode.get(queueCode))+' 已在采集队列中')
+      }
+    }
+    setCodes(next);setKeys(v.active?v.keys:p.keys);setReady(true)
     if(v.active)setTab('progress')
    }catch(e){if(alive)setError('无法读取采集状态：'+e.message)}
   }
@@ -57,9 +66,11 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
  const active=!!status?.active,locked=active||busy||disabled
  useEffect(()=>{
   if(!ready||locked||!keys.pause.trim()||!keys.stop.trim()||keys.pause===keys.stop)return
-  const timer=setTimeout(()=>{
+  const save=()=>{
    bridge.request('collectionPreferences',{nameCodes:codes,keys}).then(()=>setSaveNote('选择与快捷键已保存')).catch(e=>setError('保存设置失败：'+e.message))
-  },450)
+  }
+  if(queuedSelection.current===codes){queuedSelection.current=null;save();return}
+  const timer=setTimeout(save,450)
   return()=>clearTimeout(timer)
  },[bridge,ready,locked,codes,keys])
  const filtered=applyFilters(collectionCharacters,{selected,toggles}).filter(c=>(matchesSearch(c,query)||fullPinyin.get(c.nameCode).includes(query.toLowerCase().replace(/\s+/g,'')))&&(!onlySelected||codes.includes(c.nameCode)))
@@ -68,24 +79,29 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
  const clearFilters=()=>{setSelected({});setToggles({collectible:false,overSpec:false})}
  const records=(status?.nameCodes||[]).map(code=>status?.draft?.[code]).filter(Boolean)
  const complete=records.filter(c=>c.status==='complete').length,skipped=records.filter(c=>c.status==='skipped')
- const unread=records.flatMap(c=>slots.flatMap(([slot,label])=>{
+ const reviewItems=records.flatMap(c=>slots.flatMap(([slot,label])=>{
   const item=c.equipment?.[slot]
-  const issues=(item?.rows||[]).filter(r=>r.status==='unreadable').map(r=>`${c.name} · ${label} · 第${r.position}条`)
-  if(missingLevel(item))issues.push(`${c.name} · ${label} · 强化等级`)
+  const issues=(item?.rows||[]).filter(r=>r.status==='unreadable'||r.adoptedFrom).map(r=>({code:c.nameCode,text:`${c.name} · ${label} · 第${r.position}条`,adopted:!!r.adoptedFrom}))
+  if(missingLevel(item))issues.push({code:c.nameCode,text:`${c.name} · ${label} · 强化等级`})
   return issues
  }))
+ const unread=reviewItems.filter(v=>!v.adopted)
  const equipmentCount=records.reduce((sum,c)=>sum+Object.keys(c.equipment||{}).length,0)
  const total=status?.nameCodes?.length||0,finished=complete+skipped.length
  const percentage=total?Math.round(finished/total*100):0
  const terminal=status&&['failed','canceled','interrupted'].includes(status.stage)
  const currentName=status?.progress?.currentName||status?.currentName
  const statusText=status?.paused?'已暂停':active?(status.stage==='recognizing'?'已返回大厅，后台识别中':status.progress?.phase||'等待 UAC / 初始化'):stages[status?.stage]||'准备采集'
- const visibleRecords=records.filter(c=>resultFilter==='all'||resultFilter==='skipped'&&c.status==='skipped'||resultFilter==='unreadable'&&Object.values(c.equipment||{}).some(s=>missingLevel(s)||s.rows?.some(r=>r.status==='unreadable')))
+ const pendingCodes=new Set(unread.map(item=>item.code))
+ // 保留本次筛选中刚采用的角色，重新筛选时再移除，便于原位撤销。
+ const visibleRecords=records.filter(c=>resultFilter.id==='all'||(resultFilter.id==='skipped'
+  ? c.status==='skipped'
+  : pendingCodes.has(c.nameCode)||resultFilter.codes.has(c.nameCode)&&reviewItems.some(item=>item.code===c.nameCode&&item.adopted)))
 
  function receiveResults(v){
   revision.current++;setStatus(v);onActive?.(!!v.active)
   if(v.archiveSaved){
-   setCodes([]);setTab('select');setQuery('');setSelected({});setToggles({collectible:false,overSpec:false});setOnlySelected(false);setResultFilter('all');setSaveNote('');setError('')
+   setCodes([]);setTab('select');setQuery('');setSelected({});setToggles({collectible:false,overSpec:false});setOnlySelected(false);setResultFilter({id:'all'});setSaveNote('');setError('')
    setArchiveNotice(`已写入「${v.archiveSaved.profileName}」：${v.archiveSaved.count} 名角色。本轮采集记录已清空。`)
   }
  }
@@ -116,9 +132,8 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
   {status?.stage==='completed'&&!active&&<div className="collection-notice"><strong>本轮已完成{status.returnedToLobby?'，已返回大厅':''}</strong><p>完成 {complete} 名，跳过 {skipped.length} 名；{unread.length} 项需要核对。</p><button onClick={()=>setTab('results')}>查看本轮结果</button></div>}
 
   <div role="tabpanel" id="collection-panel-select" aria-labelledby="collection-tab-select" hidden={tab!=='select'}>
-   <div className="collection-select-layout"><section className="maa-card collection-browser"><h3>角色库 <span className="collection-muted">{filtered.length} 名</span></h3>
-    <p className="collection-muted">仅显示国服名单中的角色，当前共 {collectionCharacters.length} 名。</p>
-    <label className="collection-search collection-roster-search">搜索角色<input aria-label="采集角色搜索" disabled={locked} value={query} onChange={e=>setQuery(e.target.value)} placeholder="中文名 / 英文名 / 资源号 / 拼音 / 别名"/></label>
+   <div className="collection-select-layout"><section className="maa-card collection-browser"><div className="collection-browser-header"><h3>国服角色库 <span className="collection-muted">{filtered.length} 名</span></h3>
+    <label className="collection-search collection-roster-search"><input aria-label="采集角色搜索" disabled={locked} value={query} onChange={e=>setQuery(e.target.value)} placeholder="中文名 / 英文名 / 资源号 / 拼音 / 别名"/></label></div>
     <fieldset className="collection-shared-filters" disabled={locked} aria-label="采集角色筛选">
       <FilterBar selected={selected} toggles={toggles} activeCount={activeCount} onToggleOption={toggleOption} onToggleSwitch={key=>setToggles(old=>({...old,[key]:!old[key]}))} onClear={clearFilters} hiddenSwitches={['cnPublished']}/>
     </fieldset>
@@ -141,8 +156,8 @@ export default function CollectionPanel({bridge,disabled,hwnd,onActive,includeSc
   <div role="tabpanel" id="collection-panel-results" aria-labelledby="collection-tab-results" hidden={tab!=='results'}>
    <section className="maa-card"><div className="collection-progress-heading"><div><h3>采集结果与核对</h3><p>可修改强化等级和词条，核对后确认写入当前本地档案。</p></div><button disabled={active||!records.length} onClick={exportDraft}>导出结果草稿 JSON</button></div>
     {skipped.length>0&&<div className="collection-notice"><strong>跳过 {skipped.length} 名角色</strong><ul>{skipped.map(c=><li key={c.nameCode}>{c.name}：{c.reason}</li>)}</ul><button disabled={!bridge||!ready||locked} onClick={retrySkipped}>仅重试跳过角色（UAC）</button></div>}
-    {unread.length>0&&<div role="alert" className="collection-notice"><strong>{unread.length} 项需核对，候选尚未写入档案</strong><ul>{unread.map(v=><li key={v}>{v}</li>)}</ul></div>}
-    <div className="collection-result-filters" aria-label="结果筛选">{[['all','全部结果'],['unreadable','需要核对'],['skipped','已跳过']].map(([id,label])=><button key={id} aria-pressed={resultFilter===id} onClick={()=>setResultFilter(id)}>{label}</button>)}</div>
+    {reviewItems.length>0&&<div role="alert" className="collection-notice"><strong>{unread.length} 项需核对，候选尚未写入档案</strong><ul>{reviewItems.map(v=><li key={v.text}>{v.adopted?<s style={{color:"var(--success)"}}>{v.text}</s>:v.text}</li>)}</ul></div>}
+    <div className="collection-result-filters" aria-label="结果筛选">{[['all','全部结果'],['unreadable','需要核对'],['skipped','已跳过']].map(([id,label])=><button key={id} aria-pressed={resultFilter.id===id} onClick={()=>setResultFilter({id,codes:pendingCodes})}>{label}</button>)}</div>
     {!visibleRecords.length&&<div className="collection-empty">{records.length?'此分类没有结果':'完成采集后，这里会显示每名角色的四件装备的词条和强化等级。'}</div>}
     {records.length>0&&<CollectionResults status={status} records={records} visibleRecords={visibleRecords} bridge={bridge} onStatus={receiveResults}/>}
     {status?.folder&&<details className="collection-file-detail"><summary>结果保存位置</summary><p>{status.folder}\draft.json</p><small>草稿和进度独立保存；截图清理不会删除这些结果。</small></details>}

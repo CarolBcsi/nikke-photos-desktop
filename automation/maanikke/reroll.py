@@ -48,7 +48,7 @@ class ResultFrames:
         return 'result' if self.stable == 3 else 'same'
 
 
-def sample(service, encode_png, refresh=False):
+def sample(service, encode_png, refresh=False, presence_only=False):
     hwnd = wintypes.HWND(int(service.connection['hwnd']))
     user = ctypes.windll.user32
     user.GetForegroundWindow.restype = wintypes.HWND
@@ -67,8 +67,10 @@ def sample(service, encode_png, refresh=False):
     finally:
         user.SetThreadDpiAwarenessContext(wintypes.HANDLE(previous))
     crop = result_crop(service.last)
-    result = {'phase': service.reroll_frames.update(crop),
-              'bounds': [origin.x, origin.y, *service.last.shape[1::-1]]}
+    bounds = [origin.x, origin.y, *service.last.shape[1::-1]]
+    if presence_only and crop is not None:
+        return {'phase': 'same', 'bounds': bounds}
+    result = {'phase': service.reroll_frames.update(crop), 'bounds': bounds}
     if result['phase'] == 'result' or (refresh and result['phase'] == 'same'):
         result['png'] = base64.b64encode(encode_png(crop)).decode()
     return result

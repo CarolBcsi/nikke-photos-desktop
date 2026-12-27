@@ -6,14 +6,15 @@ module.exports=async function checkBelorta(window,cacheRoot){
  const profileBefore=await js("JSON.stringify(Object.fromEntries(Object.entries({...localStorage}).filter(([k])=>k.startsWith('nikke-photos/profile')||k.startsWith('nikke-photos/profiles'))))");
  try{
   const state={search:'Belorta',selected:{original_rare:['SSR'],class:['Supporter'],corporation:['TETRA'],element:['Water'],weapon_type:['RL'],use_burst_skill:['Step2']},toggles:{cnPublished:false,collectible:false,overSpec:false}};
-  await js(`sessionStorage.setItem('nikke-photos:list-filters',${JSON.stringify(JSON.stringify(state))});location.hash='/'`);
-  await until(()=>js("document.querySelectorAll('.grid a.tile').length===1 && !!document.querySelector('a[href=\"#/character/5184\"]')"),'filtered selector');
-  await until(()=>js("document.querySelector('a[href=\"#/character/5184\"] .thumb img').naturalWidth===128"),'local avatar');
-  await js("document.querySelector('a[href=\"#/character/5184\"] .thumb img').dispatchEvent(new Event('error'))");
-  await until(()=>js("!!document.querySelector('a[href=\"#/character/5184\"] .ph')"),'avatar fallback');
+  await js(`localStorage.setItem('nikke-photos:list-filters:'+JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/index')).currentId,${JSON.stringify(JSON.stringify(state))});location.hash='/'`);
+  await until(()=>js("document.querySelectorAll('.role-grid .role-tile').length===1 && !!document.querySelector('a[href=\"#/character/5184\"]')"),'filtered selector');
+  await until(()=>js("document.querySelector('.role-tile .role-photo img:first-child').naturalWidth===128"),'local avatar');
+  await js("document.querySelector('.role-tile .role-photo img:first-child').dispatchEvent(new Event('error'))");
+  await until(()=>js("!!document.querySelector('.role-tile .ph')"),'avatar fallback');
   await js("document.querySelector('a[href=\"#/character/5184\"]').click()");
   await until(()=>js("document.querySelector('.np-card-art')?.naturalWidth===2048"),'static portrait');
-  assert.match(await js("document.querySelector('.char-head').textContent"),/5184/);
+  assert.equal(await js("location.hash"), "#/character/5184")
+  assert.match(await js("document.querySelector('.char-head').textContent"),/贝洛塔：南瓜女巫/);
   await js("(()=>{const e=document.querySelector('.config-block input[type=range]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'120');e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await until(()=>js("document.querySelector('.np-card-art').style.transform.includes('1.2')"),'artwork editing');
   const exportFile=path.join(cacheRoot,'belorta-pumpkin-card.png');

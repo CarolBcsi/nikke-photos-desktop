@@ -32,7 +32,7 @@ module.exports=async function checkResourceIncome(window,cacheRoot){
  await js("document.querySelector('#income-delete-confirm').click()");await until(()=>js("!document.querySelector('[data-income-date=\"2000-01-01\"]')"),'delete');
  // Restore disposable fixture if a previous smoke run already had this date.
  const old=original.records.find(r=>r.date==='2000-01-01');if(old)await js(`window.nikkeDesktop.resourceIncome.save(${JSON.stringify(old)})`);
- assert.equal(await js('JSON.stringify({...localStorage})'),before);
+ await require('./check-tool-storage.cjs')(web, before, 'resource-income')
  const {dialog}=require('electron');const nativeDialog=dialog.showSaveDialog;
  const exportFile=path.join(cacheRoot,'resource-income-export-smoke.json');
  try {

@@ -42,6 +42,9 @@ export default function ToolLauncher({ tools, selected, select, pinnedIds, setPi
   const [open, setOpen] = useState(false)
   const trigger = useRef(null)
   const [drag, setDrag] = useState(null)
+  const recentKey='nikke-tools-recent'
+  const [recent,setRecent]=useState(()=>(localStorage.getItem(recentKey)||'').split(',').filter(id=>tools.has(id)))
+  const [showRecent,setShowRecent]=useState(()=>localStorage.getItem('show-recent-tools')!=='off')
   const current = tools.get(selected)
   const pinned = pinnedIds.includes(selected)
 
@@ -58,6 +61,11 @@ export default function ToolLauncher({ tools, selected, select, pinnedIds, setPi
   }, [open])
 
   function go(id) {
+    if(id && showRecent){
+      const next=[id,...recent.filter(x=>x!==id)].slice(0,4)
+      setRecent(next)
+      localStorage.setItem(recentKey,next.join(','))
+    }
     setOpen(false)
     trigger.current.focus()
     select(id)
@@ -99,6 +107,9 @@ export default function ToolLauncher({ tools, selected, select, pinnedIds, setPi
       </nav>
     </div>
     {!current && <div className="tool-home" inert={open}>
+      <section className="tool-home-heading"><h1>妮姬工具</h1>
+        <label><input type="checkbox" checked={showRecent} onChange={e=>{setShowRecent(e.target.checked);localStorage.setItem('show-recent-tools',e.target.checked?'on':'off')}}/> 显示最近使用</label>
+      </section>
       {pinnedIds.length ? <section>
         <header><h1>我的常用工具</h1>{pinnedIds.length > 1 && <span>拖动卡片调整顺序</span>}</header>
         <div className="tool-shortcuts">
@@ -115,12 +126,19 @@ export default function ToolLauncher({ tools, selected, select, pinnedIds, setPi
               }
             }} />)}
         </div>
-      </section> : <div className="tool-empty">
-        <Icon id="star"/>
-        <h1>还没有固定的工具</h1>
-        <p>打开常用工具，点击右上角「固定主页」，下次就能从这里直接进入。</p>
-        <button onClick={() => { setOpen(true); trigger.current.focus() }}>浏览全部工具</button>
-      </div>}
+      </section> : <section className="pin-hint">打开工具后，点击右上角星标即可固定到这里。</section>}
+      {showRecent && recent.length>0 && <section>
+        <header><h1>最近使用</h1><button className="btn btn-sm" onClick={()=>{setRecent([]);localStorage.removeItem(recentKey)}}>清空记录</button></header>
+        <div className="tool-shortcuts">{recent.map(id=><Tile key={id} data-category={groups.findIndex(([,ids])=>ids.includes(id))} tool={tools.get(id)} onClick={()=>go(id)}/>)}</div>
+      </section>}
+      {groups.map(([name,ids],index)=><section key={name}>
+        <header><h1>{name}</h1></header>
+        <div className="tool-shortcuts">{ids.map(id=><div className="pin-card" key={id}>
+          <Tile tool={tools.get(id)} data-category={index} onClick={()=>go(id)}/>
+          <button aria-label={(pinnedIds.includes(id)?'取消固定':'固定')+tools.get(id).name} aria-pressed={pinnedIds.includes(id)}
+            onClick={()=>setPinnedIds(pinnedIds.includes(id)?pinnedIds.filter(x=>x!==id):[...pinnedIds,id])}><Icon id="star" filled={pinnedIds.includes(id)}/></button>
+        </div>)}</div>
+      </section>)}
     </div>}
   </>
 }

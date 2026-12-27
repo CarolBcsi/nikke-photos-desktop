@@ -6,17 +6,22 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+import numpy as np
+from PIL import Image
 
 sys.dont_write_bytecode = True
 project = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(project / 'automation/maanikke'))
 from collection_worker import Collector, Pages, PageDeviation
+from collection_vision import ASSETS
 
 class Recognizer:
+    sort_visible = True
     def __init__(self): self.last = None; self.calls = []; self.popup = False
     def recognize(self, kind, params, image):
         self.calls.append((kind, params))
-        hit = self.popup if kind == 'TemplateMatch' else params['expected'][0] in ['^妮姬$', '战斗力']
+        hit = self.popup if kind == 'TemplateMatch' else params['expected'][0]=='^妮姬$' or (
+            self.sort_visible and params['expected'][0]=='战斗力')
         return {'hit': hit}
 
 service = Recognizer(); pages = Pages(service)
@@ -30,6 +35,20 @@ before = len(service.calls)
 assert not pages.is_page('list') and len(service.calls) == before + 1
 pages.cache['page'] = 'detail'
 assert not pages.is_page('list') and len(service.calls) == before + 1
+
+# A different sort label must still work with a visible search glyph and two burst filters.
+toolbar = Recognizer()
+toolbar.sort_visible = False
+toolbar.last = np.zeros((1080,1920,3), dtype=np.uint8)
+toolbar.last[193:246,673:736] = np.asarray(Image.open(ASSETS/'search.png').convert('RGB'))[:,:,::-1]
+for x in (768,830,837):
+    toolbar.last[209:230,x:x+4] = 255
+assert Pages(toolbar).is_page('list') and Pages(toolbar).page()=='list'
+toolbar.popup = True
+assert not Pages(toolbar).is_page('list')
+toolbar.popup = False
+toolbar.last[209:230,830:841] = 0
+assert not Pages(toolbar).is_page('list')
 
 class Job:
     succeeded = True

@@ -23,7 +23,7 @@ html = html.replace(/<footer class="page-footer">[\s\S]*?<\/footer>/,
   '<footer class="page-footer"><span>数据基线：2026-07-29</span></footer>')
 html = html.replace('<label for="current-level">当前等级</label>', '<label for="current-level">SR 收藏品当前等级</label>')
 html = html.replace('<span>主要限制工具</span>', '')
-html = html.replace('</head>', '<style>.panel-header .record-instructions{color:var(--red);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.bottleneck{grid-template-columns:minmax(0,1fr) auto}.bottleneck strong{overflow-wrap:anywhere}@media(max-width:600px){.bottleneck{grid-template-columns:minmax(0,1fr)}}</style></head>')
+html = html.replace('</head>', '<style>.panel{border-radius:14px}.panel-header .record-instructions{color:var(--red);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.bottleneck{grid-template-columns:minmax(0,1fr) auto}.bottleneck strong{overflow-wrap:anywhere}@media(max-width:600px){.bottleneck{grid-template-columns:minmax(0,1fr)}}</style></head>')
 const themeInit = `const t = new URLSearchParams(location.search).get('theme'); if(t==='light'||t==='dark'){document.documentElement.dataset.themeMode=t;document.documentElement.dataset.theme=t}`
 html = html.replace('</script>', `</script><script>${themeInit}</script>`)
 const bridge = await fs.readFile(path.join(root, 'desktop-bridge.js'), 'utf8')

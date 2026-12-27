@@ -1,3 +1,4 @@
+import { STORAGE_KEY, plannerInventoryKey } from './plannerStorage.js'
 import outpost from '../../tools/core-dust/public/json/outpost.json' with { type: 'json' }
 
 export const HOURS = [24, 12, 8, 4, 2, 1]
@@ -7,7 +8,7 @@ export const RESOURCES = [
   { id: 'core', name: '芯尘', field: 'core_dust', color: '#dc467d' },
 ]
 export const MAX_LEVEL = 1000
-export const STORAGE_KEY = 'nikke-tools:synchro-planner:v1'
+
 // Prydwen 的分段按“升到的等级”查表；800+ 在此只计算至 1000。
 const COSTS = [
   [250, 1694200, 20944600, 10000], [300, 3134000, 39883600, 10000],
@@ -43,7 +44,10 @@ export function emptyPlanner() {
 }
 
 export function decodePlanner(text) {
-  const value = JSON.parse(text)
+  return validatePlanner(JSON.parse(text))
+}
+
+function validatePlanner(value) {
   const template = emptyPlanner()
   if (!value || Object.keys(template).some(key => typeof value[key] !== typeof template[key]) ||
     ![value.rates, value.cash].every(row => Array.isArray(row) && row.length === 3 && row.every(cell => typeof cell === 'string')) ||
@@ -51,13 +55,37 @@ export function decodePlanner(text) {
   return value
 }
 
-export function readPlannerDraft() {
+function privateInventory(id) {
+  const text = localStorage.getItem(plannerInventoryKey(id))
+  if (text === null) return null
+  const inventory = JSON.parse(text)
+  if (typeof inventory?.independent !== 'boolean') throw Error('独立库存设置无效。')
+  validatePlanner(inventory.form)
+  return inventory
+}
+
+export function readPlannerDraft(id) {
+  let own
   try {
+    own = privateInventory(id)
+    if (own?.independent) return { ...own, hasPrivate: true, error: '' }
     const stored = localStorage.getItem(STORAGE_KEY)
-    return { form: stored === null ? null : decodePlanner(stored), error: '' }
+    return { form: stored === null ? null : decodePlanner(stored), independent: false, hasPrivate: !!own, error: '' }
   } catch (error) {
-    return { form: null, error: '无法恢复升级规划草稿：' + error.message }
+    return { form: null, independent: own === undefined ? undefined : false, hasPrivate: !!own, error: '无法恢复升级规划草稿：' + error.message }
   }
+}
+
+export function switchPlannerInventory(id, mode) {
+  const own = privateInventory(id)
+  const independent = mode !== 'shared'
+  const shared = localStorage.getItem(STORAGE_KEY)
+  const publicForm = (!independent || mode === 'copy') && shared !== null ? decodePlanner(shared) : null
+  const form = own?.form ?? publicForm ?? emptyPlanner()
+  // 模式和独立库存一次写入，切回公共库存时保留上次的独立值。
+  const active = independent ? form : publicForm
+  localStorage.setItem(plannerInventoryKey(id), JSON.stringify({ independent, form }))
+  return { form: active, independent, hasPrivate: true, error: '' }
 }
 
 export function parsePlanner(form) {

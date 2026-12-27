@@ -107,14 +107,14 @@ module.exports=async function checkStrategy(window,cacheRoot,options={}){
   await frame.executeJavaScript("document.querySelector('#compare-panel').scrollIntoView({block:'center'})");await delay(400);
   fs.writeFileSync(path.join(cacheRoot,'strategy-compare-smoke.png'),(await web.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());
 
-  assert.equal(await web.executeJavaScript('JSON.stringify({...localStorage})'),hostBefore);
+  await require('./check-tool-storage.cjs')(web, hostBefore, 'key-strategy')
   if(red)assert.equal(await red.executeJavaScript('JSON.stringify({...localStorage})'),redBefore);
   await select('#collection-select','manual-four-equipment');
   assert.equal(await frame.executeJavaScript("document.querySelector('#resource-strategy').disabled"),true);
   assert.equal(await frame.executeJavaScript("document.querySelector('#resource-strategy').value"),'zbx-keys');
   assert.equal(await frame.executeJavaScript("document.querySelector('#compare-panel').hidden"),true);
   const enhancements=options.enhancements ? await require('./check-reroll-enhancements.cjs')({window,frame,cacheRoot,select,fill,click,settled}) : {separateCheck:'npm run strategy:ui-check'};
-  assert.equal(await web.executeJavaScript('JSON.stringify({...localStorage})'),hostBefore);
+  await require('./check-tool-storage.cjs')(web, hostBefore, 'key-strategy')
   return {keyAction:true,pOneFallback:true,sameSettingsComparison:true,staleResultRejected:true,applyRestore:true,forcedWorkshop:true,unsupportedKeyConstraintsRejected:true,invalidP:true,cancel:true,globalRule:true,fourEquipmentGuard:true,hostAndRedStorageUnchanged:true,enhancements};
 };
 

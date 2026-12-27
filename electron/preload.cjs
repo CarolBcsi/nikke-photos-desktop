@@ -1,4 +1,4 @@
-const {contextBridge, ipcRenderer} = require('electron');
+const {contextBridge, ipcRenderer, webFrame} = require('electron');
 const blablaCall = async (command, value) => {
   const reply = await ipcRenderer.invoke('blablalink:' + command, value);
   if (!reply.ok) throw new Error(reply.error);
@@ -20,6 +20,8 @@ const embeddedWeb = channel => ({
     },
 });
 contextBridge.exposeInMainWorld('nikkeDesktop', Object.freeze({
+  onUiZoomStep: callback => { ipcRenderer.on('ui-zoom-step', (_event, step) => callback(step)) },
+  setUiZoom: percent => { if (Number.isFinite(percent) && percent>=80 && percent<=150) webFrame.setZoomFactor(percent/100) },
   liveReroll: Object.freeze({
     control: (command, value) => ipcRenderer.invoke('reroll:control', command, value),
     subscribe: callback => {
@@ -53,6 +55,7 @@ contextBridge.exposeInMainWorld('nikkeDesktop', Object.freeze({
   blablalink: Object.freeze({
     open: () => blablaCall('open'),
     inspect: () => blablaCall('inspect'),
+    publicProfile: link => blablaCall('publicProfile', link),
     collect: id => blablaCall('collect', id),
     cancel: () => blablaCall('cancel'),
     logout: () => blablaCall('logout'),

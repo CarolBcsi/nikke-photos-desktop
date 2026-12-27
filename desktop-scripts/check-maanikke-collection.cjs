@@ -5,6 +5,22 @@ const project=path.resolve(__dirname,'..'),cacheRoot=path.join(process.env.NIKKE
 fs.mkdirSync(cacheRoot,{recursive:true});const shots=createScreenshotStore({cacheRoot});shots.settings({equipmentCleanup:'character'});
 const roster=JSON.parse(fs.readFileSync(path.join(project,'src/data/roster.json'))).characters,codes=['桃乐丝','小红帽'].map(name=>roster.find(c=>c.nameCn===name).nameCode);
 const target={hwnd:'123',pid:123},registered=new Set();
+{
+ const store=createScreenshotStore({cacheRoot:path.join(cacheRoot,'estimate')});
+ store.settings({maxMiB:16});
+ const estimate=store.estimate(2,1920);
+ assert.ok(estimate.required>estimate.available);
+ const taskId=store.beginTask(),png=PNG.sync.write(new PNG({width:1920,height:1080}));
+ const id=store.add({taskId,kind:'equipment',character:codes[0],png});
+ store.holdReview(id);
+ store.endTask(taskId);
+ assert.equal(store.estimate(2,1920).required,png.length*8);
+ assert.equal(store.estimate(2,2560).history,0);
+ assert.ok(store.read(id).available);
+ store.releaseReview([id]);
+ assert.equal(store.stats().count,0);
+ assert.equal(store.estimate(1,1920).history,1);
+}
 const shortcuts={register:(key)=>{if(registered.has(key))return false;registered.add(key);return true},unregister:key=>registered.delete(key)};
 const png=PNG.sync.write(new PNG({width:2,height:2}));
 let launched=0;
@@ -51,7 +67,16 @@ async function main(){
  assert.equal(result.draft[codes[0]].equipment.legs.rows[0].reason,'equipment_unknown');
  assert.equal(shots.stats().count,5);assert.equal(Object.keys(result.draft[codes[1]].equipment).length,0);
  assert.equal(shots.read(result.draft[codes[0]].equipment.head.imageId).available,true);
+ const candidate=structuredClone(result.draft[codes[0]].equipment.hands.rows[1]);
+ const changeCandidate=status=>collection.editRow({runId:result.runId,nameCode:codes[0],slot:'hands',position:2,row:{status}});
+ await changeCandidate('adopt');
+ const adopted=collection.status().draft[codes[0]].equipment.hands.rows[1];
+ assert.equal(adopted.status,'ok');assert.equal(adopted.functionType,'StatCritical');assert.equal(adopted.tier,7);
+ await changeCandidate('undoAdopt');
+ assert.deepEqual(collection.status().draft[codes[0]].equipment.hands.rows[1],candidate);
+ await changeCandidate('adopt');
  await collection.editRow({runId:result.runId,nameCode:codes[0],slot:'hands',position:2,row:{status:'ok',functionType:'StatAtk',value:6.88}});
+ await assert.rejects(changeCandidate('undoAdopt'),/撤销/);
  assert.equal(collection.status().draft[codes[0]].equipment.hands.rows[1].tier,4);
  assert.equal(collection.status().draft[codes[0]].equipment.hands.rows[1].manual,true);
  await assert.rejects(collection.editRow({runId:result.runId,nameCode:codes[0],slot:'hands',position:2,row:{status:'ok',functionType:'StatAtk',value:999}}),/有效/);

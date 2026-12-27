@@ -35,6 +35,7 @@ export default function LiveRerollPage({ active }) {
   const [status, setStatus] = useState({ message: '尚未开始捕获' })
   const [groups, setGroups] = useState(null)
   const pending = useRef(0)
+  const progress = useRef([])
   const fileInput = useRef(null)
   const record = profile.characters[choice]
   const character = findCharacter(choice)
@@ -72,19 +73,24 @@ export default function LiveRerollPage({ active }) {
 
   async function analyze(input, state) {
     const token = ++pending.current
+    if (!state.running || state.resetRows) progress.current = []
     setGroups(null)
     setStatus(state)
     if (!input) return
     try {
       const image = await input
-      const result = await readComparison(image, await loadOcrAssets())
+      const assets = await loadOcrAssets()
       if (token !== pending.current) return
+      const result = await readComparison(image, assets, progress.current)
+      if (token !== pending.current) return
+      progress.current = []
       setGroups(result)
       setStatus({ ...state, message: '已识别洗练结果' })
     } catch (error) {
       if (token !== pending.current) return
       if (state.running) {
-        await bridge.control('failed', { revision: state.revision, message: error.message,
+        progress.current = error.progress || []
+        await bridge.control('failed', { revision: state.revision, message: error.message, obscured:error.obscured, voting:error.voting,
           review:error.rows && {rows:error.rows,...basis.current} })
       } else {
         setStatus({ ...state, message: error.name === 'AbortError' ? '已取消截图' : error.message })
@@ -97,6 +103,7 @@ export default function LiveRerollPage({ active }) {
     const unsubscribe = bridge.subscribe(({ png, correction, ...state }) => {
       if (correction) {
         pending.current++
+        progress.current = []
         setGroups(reviewComparison(correction).groups)
         setStatus(state)
         return
@@ -108,6 +115,7 @@ export default function LiveRerollPage({ active }) {
     void bindReview(reviewKey)
     return () => {
       pending.current++
+      progress.current = []
       unsubscribe()
       void bridge.control('dispose')
     }

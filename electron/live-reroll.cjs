@@ -34,6 +34,8 @@ function register({ window, project, cacheRoot, requireSender }) {
   }
 
   function hideReview(current) {
+    current.locked = false
+    current.misses = 0
     current.drag = null
     current.editing = false
     current.review = null
@@ -74,6 +76,7 @@ function register({ window, project, cacheRoot, requireSender }) {
   function showReview(current,editing) {
     current.drag=null
     current.editing=editing
+    current.panelRevision=revision
     placePanel(current)
     current.panel.webContents.send('review:state',{
       revision, editing, incomplete:current.review.incomplete,
@@ -97,7 +100,7 @@ function register({ window, project, cacheRoot, requireSender }) {
   }
 
   ipcMain.on('review:action',(event,{command,token,rows})=>{
-    if (!session || event.sender!==session.panel.webContents || token!==revision || !session.review) return
+    if (!session || event.sender!==session.panel.webContents || token!==session.panelRevision || !session.review) return
     if (command==='toggle') return toggleReview()
     if (!session.editing) return
     if (command==='move' || command==='resize') {
@@ -120,6 +123,7 @@ function register({ window, project, cacheRoot, requireSender }) {
       session.retryAt=null
       session.png=session.review.png
       hideReview(session)
+      session.locked=true
       notify({ correction:rows, corrected:true, message:'已手动核对洗练结果' })
     }
   })
@@ -132,7 +136,7 @@ function register({ window, project, cacheRoot, requireSender }) {
     session.retryAt = 0
     const message = '正在重新捕获词条…'
     paint(session, message)
-    notify({ message })
+    notify({ message, resetRows:true })
   }
 
   function failed(current, reason) {
@@ -141,6 +145,7 @@ function register({ window, project, cacheRoot, requireSender }) {
       current.retryAt = Date.now() + 300
       message += ' · 即将重试 ' + (current.retries + 1) + '/' + maxRetries
     } else {
+      current.locked = !!current.review
       message += ' · 已重试 ' + maxRetries + ' 次'
       if (current.retryBound) message += '，按 ' + retryKey + ' 重新识别'
     }
@@ -159,7 +164,9 @@ function register({ window, project, cacheRoot, requireSender }) {
     try {
       const retryAt = current.retryAt
       const refresh = retryAt != null && Date.now() >= retryAt
-      const frame = await current.service.request('rerollSample', { refresh })
+      const frame = await current.service.request('rerollSample', {
+        refresh, presenceOnly: current.editing || current.locked,
+      })
       if (current !== session) return
       const { overlay } = current
       if (frame.bounds) {
@@ -171,15 +178,33 @@ function register({ window, project, cacheRoot, requireSender }) {
           if (current.review) placePanel(current)
         }
       }
-      const retry = !current.editing && frame.phase === 'same' && refresh && current.retryAt === retryAt
-      if (retry || (frame.phase !== 'same' && frame.phase !== current.phase)) {
+      // A sample started before the editor opened can still return new text.
+      if (current.editing || current.locked) {
+        if (frame.phase === 'background') {
+          current.panel.hide()
+          overlay.hide()
+        } else {
+          if (!overlay.isVisible()) overlay.showInactive()
+          if (current.review && !current.panel.isVisible()) current.panel.showInactive()
+        }
+        const missing = frame.phase === 'waiting' || frame.phase === 'background'
+        current.misses = missing ? current.misses + 1 : 0
+        if (current.misses < 3) {
+          current.timer = setTimeout(() => poll(current),110)
+          return
+        }
+      }
+      const retry = (frame.phase === 'same' || frame.phase === 'result') && refresh && current.retryAt === retryAt
+      // While both decision buttons remain visible, a transient change in
+      // the text must not clear the review snapshot or restart the retry budget.
+      const settling = current.review && frame.phase === 'reading'
+      if (retry || (!settling && frame.phase !== 'same' && frame.phase !== current.phase)) {
         if (!retry) hideReview(current)
         revision++
         current.phase = retry ? 'result' : frame.phase
         current.png = frame.png
         current.retries = retry && retryAt !== 0 ? current.retries + 1 : 0
         current.retryAt = null
-        if (retry && current.review) showReview(current,false)
         const message = {
           background: '请切回游戏窗口，捕获将自动继续',
           waiting: '捕获已开始！等待洗练结果',
@@ -187,12 +212,12 @@ function register({ window, project, cacheRoot, requireSender }) {
           result: current.retries ? '正在重试 ' + current.retries + '/' + maxRetries : '正在识别词条…',
         }[current.phase]
         paint(current, message)
-        notify({ message, png: frame.png })
+        notify({ message, png: frame.png, resetRows: frame.phase === 'waiting' || frame.phase === 'background' })
       }
       if (frame.phase === 'background') overlay.hide()
       else if (!overlay.isVisible()) overlay.showInactive()
       const delay = frame.phase === 'background' ? 350 : 110
-      current.timer = setTimeout(() => poll(current), current.retryAt == null ? delay : Math.min(delay, current.retryAt - Date.now()))
+      current.timer = setTimeout(() => poll(current), settling || current.retryAt == null ? delay : Math.min(delay, current.retryAt - Date.now()))
     } catch (error) {
       if (session === current) stop(error.message)
     }
@@ -269,12 +294,21 @@ function register({ window, project, cacheRoot, requireSender }) {
       return true
     }
     if (session?.phase === 'result' && !session.editing && value?.revision === revision) {
+      if (command==='failed' && (value.obscured || value.voting) && session.retries<maxRetries) {
+        return failed(session,value.obscured ? '提示条遮挡词条，等待消退' : '正在多帧核对数值')
+      }
       if (value.review) {
-        session.review={...value.review,png:session.png,incomplete:command==='failed',message:value.message,comparison:value.comparison}
-        showReview(session,false)
-      } else if (command==='failed') hideReview(session)
+        const incomplete = command==='failed'
+        const updateButton = session.review?.incomplete !== incomplete
+        session.review={...value.review,png:session.png,incomplete,message:value.message,comparison:value.comparison}
+        if (updateButton) showReview(session,false)
+      }
       if (command === 'failed') failed(session, value.message)
-      if (command === 'display') paint(session, value.message, value.comparison)
+      if (command === 'display') {
+        session.locked=true
+        session.retryAt=null
+        paint(session, value.message, value.comparison)
+      }
     }
   })
 }

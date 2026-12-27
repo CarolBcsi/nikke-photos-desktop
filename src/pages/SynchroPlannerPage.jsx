@@ -1,6 +1,8 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HOURS, RESOURCES, MAX_LEVEL, STORAGE_KEY, emptyPlanner, readPlannerDraft, parsePlanner, baseRates, analyzePlanner } from '../lib/synchroPlanner.js'
+import { savePlannerDraft } from '../lib/plannerStorage.js'
+import { HOURS, RESOURCES, MAX_LEVEL, switchPlannerInventory, emptyPlanner, readPlannerDraft, parsePlanner, baseRates, analyzePlanner } from '../lib/synchroPlanner.js'
+import { useProfileData } from '../lib/useProfileData.js'
 import { UpgradeLink } from '../lib/upgradeLink.js'
 import '../styles/synchroPlanner.css'
 
@@ -27,22 +29,40 @@ function PlanTable({ plan, title, rates }) {
 }
 
 export default function SynchroPlannerPage() {
-  const { select, linkedLevels } = useContext(UpgradeLink)
+  const { profileId, name } = useProfileData()
+  return <Planner key={profileId} profileId={profileId} name={name}/>
+}
+
+function Planner({ profileId, name }) {
+  const { select, linkedLevels: link } = useContext(UpgradeLink)
+  const linkedLevels = link?.profileId === profileId ? link : null
   const heading = useRef(null)
   useEffect(() => {
     if (linkedLevels) heading.current.scrollIntoView({ block: 'start' })
   }, [linkedLevels])
-  const [initial] = useState(readPlannerDraft)
-  const [draft, setDraft] = useState(() => initial.form ?? emptyPlanner())
-  const form = useMemo(() => linkedLevels ? { ...draft, ...linkedLevels } : draft, [draft, linkedLevels])
-  const [saveError, setSaveError] = useState(initial.error && initial.error + '。原草稿未覆盖，修改输入后将保存新草稿。')
+  const [inventory, setInventory] = useState(() => readPlannerDraft(profileId))
+  const { independent, hasPrivate } = inventory
+  const [choosing, setChoosing] = useState(false)
+  const [draft, setDraft] = useState(() => inventory.form ?? emptyPlanner())
+  const form = useMemo(() => linkedLevels ? { ...draft, current: linkedLevels.current, target: linkedLevels.target } : draft, [draft, linkedLevels])
+  const [saveError, setSaveError] = useState(inventory.error && inventory.error + '。原草稿未覆盖，修改输入后将保存新草稿。')
   const [saved, setSaved] = useState(false)
+  function switchMode(mode) {
+    try {
+      const next = switchPlannerInventory(profileId, mode)
+      setInventory(next)
+      setDraft(next.form ?? emptyPlanner())
+      setChoosing(false)
+      setSaved(false)
+      setSaveError('')
+    } catch (error) { setSaveError('库存切换失败：' + error.message) }
+  }
   const parsed = useMemo(() => parsePlanner(form), [form])
   const result = useMemo(() => parsed.errors.length ? null : analyzePlanner(parsed.value), [parsed])
   const update = patch => {
     const next = { ...draft, ...patch }
     setDraft(next)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setSaveError(''); setSaved(true) }
+    try { savePlannerDraft(profileId, independent, next); setSaveError(''); setSaved(true) }
     catch (error) { setSaveError(`草稿保存失败：${error.message}`); setSaved(false) }
   }
   const list = (key, i, value) => update({ [key]: form[key].map((old, j) => j === i ? value : old) })
@@ -51,14 +71,28 @@ export default function SynchroPlannerPage() {
     const base = Number(form.base)
     update({ customRates: checked, ...(checked && Number.isInteger(base) && base >= 1 && base <= 800 ? { rates: baseRates(base, form.academy).map(String) } : {}) })
   }
+  if (independent === undefined) return <section className="synchro-planner" ref={heading}><p role="alert" className="syn-error">{inventory.error}。原库存未覆盖。</p></section>
   return <section className="synchro-planner" aria-label="同步器升级计算" ref={heading}>
     {linkedLevels && <div className="syn-linked">
       <div><b>战力模拟 · Lv.{form.current} → Lv.{form.target}</b>
-        <p>等级仅临时带入，库存和产出由本机各档案共用。战力模拟会按留箱设置计算，下方「升级分析」按全部普通箱计算。</p></div>
+        <p>等级仅临时带入。战力模拟会按留箱设置计算，下方「升级分析」按全部普通箱计算。</p></div>
       <button className="link-btn" onClick={() => select('synchro-planner')}>恢复独立等级</button>
       <button className="btn btn-primary" onClick={() => select('combat-power')}>返回战力模拟</button>
     </div>}
-    <header className="syn-hero"><div><span>升级规划 / 资源模拟</span><h1>同步器升级计算</h1><p>盘点现有资源，找到升级短板，为目标只开需要的箱子。</p></div><small>{saved ? '输入已保存到本机' : '独立本机草稿 · 不修改角色档案'}</small></header>
+    <header className="syn-hero"><div><span>升级规划 / 资源模拟</span><h1>同步器升级计算</h1><p>盘点现有资源，找到升级短板，为目标只开需要的箱子。</p></div><small>{saved ? '输入已保存到本机' : '本机自动保存 · 不修改角色数据'}</small></header>
+    <div className="syn-scope">
+      <div><b>资源库存</b><span>当前档案 · {name}</span></div>
+      <div role="group" aria-label="库存模式">
+        <button aria-pressed={!independent} onClick={() => independent ? switchMode('shared') : setChoosing(false)}>公共库存</button>
+        <button aria-pressed={independent} onClick={() => !independent && (hasPrivate ? switchMode('private') : setChoosing(true))}>档案独立</button>
+      </div>
+      {choosing ? <div className="syn-init">
+        <b>为「{name}」建立独立库存</b>
+        <button className="btn btn-primary" onClick={() => switchMode('copy')}>复制公共库存</button>
+        <button className="btn" onClick={() => switchMode('empty')}>从零开始</button>
+        <button className="link-btn" onClick={() => setChoosing(false)}>取消</button>
+      </div> : <small>{independent ? '仅此档案使用，切回公共库存后仍会保留。' : '所有选择公共库存的档案共用这份数据。'}</small>}
+    </div>
     {saveError && <p className="syn-error" role="alert">{saveError}</p>}
     <div className="syn-layout">
       <aside className="syn-inventory">

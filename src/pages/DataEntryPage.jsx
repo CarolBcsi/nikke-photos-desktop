@@ -1,8 +1,6 @@
 import { useCnRosterRevision } from '../lib/useCnRosterRevision.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import FilterBar from '../components/FilterBar.jsx'
-import { TAXONOMY } from '../lib/roster.js'
 import { isCnCharacter } from '../lib/cnRoster.js'
 import CharacterForm from '../components/CharacterForm.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
@@ -14,6 +12,7 @@ import {
   getCurrentProfileId,
   getResearch,
   getSynchroLevel,
+  loadFavoriteCodes,
   loadRecord,
   recordedCodes,
   removeRecord,
@@ -22,6 +21,7 @@ import {
   setSynchroLevel,
   syncSkillsToFullyRecorded,
 } from '../lib/profileStore.js'
+import { QueueLink } from '../components/RoleSummary.jsx'
 import { getTestProfile } from '../data/testProfiles.js'
 import { t } from '../lib/i18n.js'
 
@@ -50,6 +50,8 @@ export default function DataEntryPage() {
 
   const [search, setSearch] = useState('')
   const [cnOnly, setCnOnly] = useState(false)
+  const [favoritesOnly, setFavoritesOnly] = useState(location.state?.favoritesOnly === true)
+  const [favorites] = useState(() => loadFavoriteCodes(getCurrentProfileId()))
   const [record, setRecord] = useState({})
   const [hasStored, setHasStored] = useState(false)
   const [savedAt, setSavedAt] = useState(null)
@@ -95,7 +97,9 @@ export default function DataEntryPage() {
     } catch (error) { setSaveError(`尚未保存：${error.message}`) }
   }, [dirty, selectedCode, record, recordOwner])
 
-  const pool = useMemo(() => cnOnly ? CHARACTERS.filter(isCnCharacter) : CHARACTERS, [cnOnly, CHARACTERS, cnRevision])
+  const pool = useMemo(() => CHARACTERS.filter(item =>
+    (!cnOnly || isCnCharacter(item)) && (!favoritesOnly || favorites.has(item.nameCode))
+  ), [cnOnly, favoritesOnly, favorites, CHARACTERS, cnRevision])
   const list = useMemo(() => applyFilters(pool, { search }), [pool, search])
 
   const dataState = !fieldsValid ? '存在无效输入，请修正红框字段' : saveError ? '存在未保存的修改' : hasStored
@@ -175,7 +179,7 @@ export default function DataEntryPage() {
   }
 
   return (
-    <main className="page">
+    <main className="page entry-page">
       {single ? (
         <button type="button" className="back" onClick={goBack}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -212,9 +216,15 @@ export default function DataEntryPage() {
             ) : null}
           </label>
           <div className="data-cn-filter" aria-label={t('录入角色筛选')}>
-            <FilterBar selected={{}} toggles={{cnPublished:cnOnly}} activeCount={0} onToggleOption={() => {}} onToggleSwitch={() => setCnOnly(value => !value)} onClear={() => setCnOnly(false)} hiddenGroups={TAXONOMY.filters.map(group => group.key)} hiddenSwitches={['collectible','overSpec']}/>
+            <button type="button" className={cnOnly ? 'switch on' : 'switch'} aria-pressed={cnOnly} onClick={() => setCnOnly(!cnOnly)}>
+              <span className="track" />国服已实装
+            </button>
+            <button type="button" className={favoritesOnly ? 'switch on' : 'switch'} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>
+              <span className="track" />仅看收藏
+            </button>
           </div>
           <div className="data-list">
+            {!list.length && <div className="empty">{favoritesOnly && !favorites.size ? '请先在角色管理中收藏角色' : '没有匹配的角色'}</div>}
             {list.map((item) => {
               const active = String(item.nameCode) === selectedCode
               return (
@@ -248,6 +258,7 @@ export default function DataEntryPage() {
                   </div>
                 </div>
                 <div className="head-actions">
+                  {!fromPower && fieldsValid && !saveError && <QueueLink character={character}/>}
                   <button type="button" className="btn" onClick={() => setSchemeOpen(true)}>{t('录入模板')}</button>
                   <Link className="btn" to={`/character/${character.nameCode}`}>{t('查看角色详情')}</Link>
                 </div>

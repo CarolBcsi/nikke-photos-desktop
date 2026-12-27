@@ -242,11 +242,11 @@ class Service:
         return {'image':'data:image/png;base64,'+base64.b64encode(png).decode(),'width':image.shape[1],
                 'height':image.shape[0],'capturedAt':time.time(),'target':self.connection,**backend_status}
 
-    def reroll_sample(self, refresh):
+    def reroll_sample(self, refresh, presence_only):
         from reroll import ResultFrames, sample
         if not hasattr(self, 'reroll_frames'):
             self.reroll_frames = ResultFrames()
-        return sample(self, encode_png, refresh)
+        return sample(self, encode_png, refresh, presence_only)
 
     def analyze_image(self, image):
         from PIL import Image
@@ -344,7 +344,7 @@ def main():
                 operations={'initialize':service.initialize,'windows':service.windows,'connect':lambda:service.connect(args.get('hwnd')),
                             'researchOcr':lambda:service.research_ocr(args['png']),
                             'collectionWindow':lambda:collection_window(args),
-                            'rerollSample':lambda:service.reroll_sample(args.get('refresh', False)),'capture':service.capture,'analyze':service.analyze,'inputTest':service.input_test}
+                            'rerollSample':lambda:service.reroll_sample(args.get('refresh', False),args.get('presenceOnly', False)),'capture':service.capture,'analyze':service.analyze,'inputTest':service.input_test}
                 if command not in operations: raise ValueError('Unsupported command')
                 result=operations[command]()
                 response={'id':request['id'],'ok':True,'result':result}

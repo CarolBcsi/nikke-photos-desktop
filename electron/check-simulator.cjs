@@ -91,7 +91,7 @@ module.exports=async function checkSimulator(window,cacheRoot){
   await button('结束本局');
   const appearance=await require('./check-simulator-appearance.cjs')({frame,web,parent,cacheRoot,choose,button,radio,exec});
   await parent.executeJavaScript("document.querySelector('#tab-equipment-reroll').click()");
-  assert.equal(await web.executeJavaScript('JSON.stringify({...localStorage})'),hostBefore);
+  await require('./check-tool-storage.cjs')(web, hostBefore, 'equipment-simulator', 'equipment-reroll')
   assert.equal(await calculator.executeJavaScript('JSON.stringify({...localStorage})'),calcBefore);
   assert.equal(await frame.executeJavaScript("typeof window.nikkeDesktop"),'undefined');
   return {appearance,randomCompleted:true,customInputs:true,locksAndCosts:true,keepRepeat:true,separateResourceCounters:true,restartAndReset:true,fourGearCustom:true,ruleSwitch:true,tabStateRetained:true,hostAndCalculatorStorageUnchanged:true,noAccountBridge:true,darkTheme:true};

@@ -16,6 +16,7 @@ import {
   fullyRecordedCodes,
   importAsNewProfile,
   importIntoProfile,
+  savePublicRoster,
   listProfiles,
   nextProfileName,
   setCurrentProfile,
@@ -57,7 +58,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
     if (!parsed.ok) throw new Error(parsed.errors.join('；'))
     setError('')
     setResult(parsed)
-    setName(parsed.parsed.name || nextProfileName())
+    setName(parsed.bound?.name || parsed.parsed.name || nextProfileName())
     setSynchro(parsed.parsed.synchroLevel)
   }
 
@@ -84,7 +85,13 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
   const commit = () => {
     const parsed = { ...result.parsed, name: trimmedName, synchroLevel: synchro }
     try {
-      if (pending.mode === 'overwrite') {
+      if (result.sourceUrl) {
+        const applied = savePublicRoster({ ...parsed, name: result.bound ? trimmedName : newName }, {
+          url: result.sourceUrl, area: result.meta.areaId, id: result.bound?.id,
+        })
+        setDone({ profileName: applied.profile.name, imported: applied.imported, unknown: applied.unknown,
+          fully: fullyRecordedCodes(applied.profile.id).length, overwritten: Boolean(result.bound) })
+      } else if (pending.mode === 'overwrite') {
         const applied = importIntoProfile(pending.id, parsed)
         // importIntoProfile 只替换角色数据，不会把那个存档切为当前存档
         setCurrentProfile(pending.id)
@@ -141,6 +148,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
                 <input
                   className="dlg-input"
                   value={name}
+                  readOnly={Boolean(result.bound)}
                   maxLength={NAME_MAX}
                   placeholder={t('存档名称')}
                   onChange={(event) => setName(event.target.value)}
@@ -170,12 +178,12 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
               )}
 
               <p className="import-hint">
-                {t('请选择新建档案，或输入已有档案名称后选择覆盖。确认保存后会切换至导入的档案。')}
+                {result.bound ? '确认后更新绑定存档并保留一份更新前备份。' : result.sourceUrl ? '首次导入会新建独立存档并绑定此区服，以后仅在手动更新时查询。' : t('请选择新建档案，或输入已有档案名称后选择覆盖。确认保存后会切换至导入的档案。')}
               </p>
             </>
           ) : (
             <>
-              {directImport && <BlablaAccountImport onReady={raw => showAccountPreview(parseAccountData(raw))}/>}
+              {directImport && <BlablaAccountImport onReady={(raw, bound) => showAccountPreview({ ...parseAccountData(raw, bound), sourceUrl: raw.sourceUrl, bound })}/>}
               {!directImport && <p className="dlg-text">
                 {t('BlaBlaLink 账号数据需要先在浏览器里装一个油猴脚本：脚本在你的浏览器内直接向官方接口取数，数据只留在本机，不会上传到任何服务器。')}
               </p>}
@@ -230,7 +238,7 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
           ) : result ? (
             <>
               <button type="button" className="btn" onClick={() => { setResult(null); setError('') }}>{directImport ? '重新读取或选择文件' : t('重新选择文件')}</button>
-              {sameNameProfile ? (
+              {sameNameProfile && !result.sourceUrl ? (
                 <button
                   type="button"
                   className="btn"
@@ -244,9 +252,9 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
                 className="btn btn-primary"
                 disabled={!trimmedName}
                 title={trimmedName ? '' : t('存档名不能为空')}
-                onClick={() => setPending({ mode: 'new' })}
+                onClick={() => setPending({ mode: result.bound ? 'update' : 'new' })}
               >
-                {t('新建存档')}
+                {result.bound ? '更新绑定存档' : t('新建存档')}
               </button>
             </>
           ) : (
@@ -257,10 +265,12 @@ export default function AccountImportDialog({ onClose, initial = null, onProfile
 
       {pending ? (
         <ConfirmDialog
-          title={pending.mode === 'overwrite' ? '覆盖这个存档？' : '新建存档并导入？'}
+          title={result.bound ? '更新绑定存档？' : pending.mode === 'overwrite' ? '覆盖这个存档？' : '新建存档并导入？'}
           danger={pending.mode === 'overwrite'}
-          confirmText={pending.mode === 'overwrite' ? '覆盖' : '新建并导入'}
-          message={pending.mode === 'overwrite' ? (
+          confirmText={result.bound ? '确认更新' : pending.mode === 'overwrite' ? '覆盖' : '新建并导入'}
+          message={result.bound ? (
+            <p className="dlg-text">将用区服 {result.meta.areaId} 的公开数据替换「{result.bound.name}」中 {result.parsed.count} 名角色的记录，含手动录入的内容。保留自定义角色和模板，更新前自动备份一次。</p>
+          ) : pending.mode === 'overwrite' ? (
             <p className="dlg-text">
               {t('将用导入的数据替换存档「')}<strong>{pending.name}</strong>{t('」的角色数据：该存档里')}<b>{t('其他角色的记录会被清掉')}</b>{t('，只保留这次导入的 {count} 个角色；存档名与备注不变。此操作无法撤销。', { count: result?.parsed.count })}
             </p>

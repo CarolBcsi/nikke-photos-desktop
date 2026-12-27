@@ -80,7 +80,7 @@ export default function CharacterForm({ character, value, onChange, synchroLevel
 
         <section className="form-block">
           <div className="form-block-head">
-            <h3>{t('研究所与技能')}</h3>
+            <h3>{t('技能等级')}</h3>
             <button
               type="button"
               className="btn btn-sm"
@@ -94,21 +94,6 @@ export default function CharacterForm({ character, value, onChange, synchroLevel
             >
               {t('同步技能等级')}
             </button>
-          </div>
-          <div className="form-row">
-            <span className="form-label">通用研究</span>
-            <span className="form-static">{commonLevel ?? '—'}</span>
-            <span className="form-hint">选填 · 在存档编辑中修改</span>
-          </div>
-          <div className="form-row">
-            <span className="form-label">{t('职业等级')}</span>
-            <span className="form-static">{classLevel ?? '—'}</span>
-            <span className="form-hint">{t('{label} · 在存档编辑中修改', { label: classLabel || t('职业') })}</span>
-          </div>
-          <div className="form-row">
-            <span className="form-label">{t('企业等级')}</span>
-            <span className="form-static">{corporationLevel ?? '—'}</span>
-            <span className="form-hint">{t('{label} · 在存档编辑中修改', { label: corporationLabel || t('企业') })}</span>
           </div>
           <SkillFields skills={skills} onChange={setSkills} onValidityChange={reportValidity} />
         </section>
@@ -160,6 +145,11 @@ export default function CharacterForm({ character, value, onChange, synchroLevel
           <CubeEffect resourceId={cube.resourceId} />
         </section>
 
+        <section className="form-block form-block-wide research-strip">
+          <h3>研究所等级</h3><span>通用　{commonLevel ?? '—'}</span>
+          <span>{classLabel || '职业'}　{classLevel ?? '—'}</span>
+          <span>{corporationLabel || '企业'}　{corporationLevel ?? '—'}</span><small>可在存档管理中修改</small>
+        </section>
         <section className="form-block form-block-wide">
           <h3>{t('四件装备与词条')}</h3>
           <p className="hint">有词条的装备自动按 T10 计算，强化等级需单独填写。同件装备的词条不能重复，有词条时第一条必填。</p>

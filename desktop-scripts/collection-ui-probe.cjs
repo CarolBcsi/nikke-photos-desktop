@@ -15,7 +15,11 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
   if(command==='windows')return {count:1,windows:[{hwnd:'123',pid:123,title:'测试国服窗口'}]};
   if(command==='prepareGame')return {connected:true,captureBackend:'PrintWindow',captureFallback:true,target:{hwnd:'123',pid:123,title:'测试国服窗口'},windows:[{hwnd:'123',pid:123,title:'测试国服窗口'}]};
   if(command==='collectionEditLevel'){status.draft[args.nameCode].equipment[args.slot].level=args.level;return status;}
-  if(command==='collectionEditRow'){const r={position:args.position,status:args.row.status,functionType:args.row.functionType,name:'攻击力增加',value:args.row.value,tier:4,manual:true};status.draft[args.nameCode].equipment[args.slot].rows[args.position-1]=r;return status;}
+  if(command==='collectionEditRow'){
+   const rows=status.draft[args.nameCode].equipment[args.slot].rows,i=args.position-1,old=rows[i];
+   if(args.row.status==='adopt'){rows[i]={position:old.position,name:old.name,functionType:old.functionType,value:old.value,status:'ok',manual:true,adoptedFrom:old};return status}
+   if(args.row.status==='undoAdopt'){rows[i]=old.adoptedFrom;return status}
+   const r={position:args.position,status:args.row.status,functionType:args.row.functionType,name:'攻击力增加',value:args.row.value,tier:4,manual:true};status.draft[args.nameCode].equipment[args.slot].rows[args.position-1]=r;return status;}
   if(command==='collectionArchiveReceipt'){shots.releaseReview(status.reviewImageIds||[]);status={active:false,stage:'idle',draft:{},logs:[]};preferences={...preferences,nameCodes:[]};return {...status,archiveSaved:{profileName:args.profileName,count:args.nameCodes.length}};}
   if(command==='collectionReviewDone'){shots.releaseReview(status.reviewImageIds||[]);status.reviewReleasedAt=Date.now();return status;}
   if(command==='collectionStart'){status={...status,runId:'fixture-run',active:true,stage:'starting',paused:false,error:null,createdAt:Date.now(),nameCodes:args.nameCodes,keys:args.keys,progress:{phase:'确认大厅',captureBackend:'PrintWindow',captureFallback:true},logs:['测试任务开始']};return status}
@@ -86,17 +90,22 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  status.draft=Object.fromEntries(status.nameCodes.map(code=>[code,{nameCode:code,name:byCode.get(code).nameCn,status:'complete',equipment:equipment()}]));
  status.draft[status.nameCodes[0]].equipment.head.rows[0]={position:1,status:'unreadable',name:'攻击力增加',functionType:'StatAtk',value:6.88,suggested:true,needsConfirm:true,flags:['NAME_LOW_CONFIDENCE']};
  status.draft[status.nameCodes[0]].equipment.head.rows[2]={position:3,status:'unreadable',name:'防御力增加',functionType:'StatDef',value:4.77,suggested:true,needsConfirm:true};
- const {PNG}=require('pngjs'),testImage=path.resolve(__dirname,'../../codex temp/nikke-desktop/automation-dev-copy/admin-nikke/aae6f3c9-8a52-4492-91be-0ce5f96faa91/031-equipment-0-头.png');
+ const {PNG}=require('pngjs'),testImage=process.env.NIKKE_QA_EQUIPMENT_PNG||path.resolve(__dirname,'../../codex temp/nikke-desktop/automation-dev-copy/admin-nikke/aae6f3c9-8a52-4492-91be-0ce5f96faa91/031-equipment-0-头.png');
  const png=fs.existsSync(testImage)?fs.readFileSync(testImage):PNG.sync.write(new PNG({width:1920,height:1080})),taskId=shots.beginTask();
  status.reviewImageIds=[];
  for(const c of Object.values(status.draft))for(const s of Object.values(c.equipment)){const id=shots.add({taskId,kind:'equipment',character:c.nameCode,png});shots.holdReview(id);s.imageId=id;status.reviewImageIds.push(id)}
  const skippedCode=status.nameCodes[1],searchTerm=byCode.get(skippedCode).nameCn;
+ status.draft[status.nameCodes[0]].timing={seconds:12.5,frames:48,retries:1,waitSeconds:6.25,pngSeconds:.45,ocrSeconds:1.75};
+ status.draft[status.nameCodes[0]].equipment.legs.view='detail';
  const searchId=shots.add({taskId,kind:'exception',character:skippedCode,png:PNG.sync.write(new PNG({width:2560,height:1440}))});
  shots.endTask(taskId);
  status.draft[skippedCode]={nameCode:skippedCode,name:searchTerm,status:'skipped',reason:'测试：候选身份无法判别',equipment:{},searchEvidence:{searchTerm,clientSize:[2560,1440],imageId:searchId}};
  status={...status,active:false,stage:'completed',pendingOCR:0,returnedToLobby:true,finishedAt:Date.now(),folder:path.join(cacheRoot,'synthetic-task'),logs:['测试：大厅确认','测试：角色完成','测试：歧义角色跳过','测试：已返回大厅']};
  await until("document.body.innerText.includes('本轮已完成')",'finished');await snapshot('progress-light');await click('查看本轮结果');
  await until("document.querySelectorAll('.collection-result').length===3",'results');
+ assert.ok(await web.executeJavaScript("document.querySelector('.collection-timing').textContent.includes('后台 OCR 1.75 秒')"));
+ await web.executeJavaScript("document.querySelector('[aria-label$=当时的搜索截图]').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))");
+ await until("!!document.querySelector('.collection-popup-crop[data-view=search] img')",'search preview');
  assert.equal(await web.executeJavaScript("document.querySelectorAll('td.collection-unreadable').length"),2);
  assert.ok(await web.executeJavaScript("document.body.innerText.includes('候选身份无法判别')"));
  await click('查看当时截图');
@@ -129,10 +138,41 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  await snapshot('candidate-review');
  assert.ok(status.draft[status.nameCodes[0]].equipment.head.rows[0].needsConfirm);
  assert.equal(calls.filter(c=>c.command==='collectionEditRow').length,0);
- await web.executeJavaScript(`document.querySelector('[aria-label='+${JSON.stringify(JSON.stringify('查看 '+first+' 头部截图'))}+']').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`);
- await until("!!document.querySelector('.collection-popup-crop img')?.complete",'equipment preview');
+ const hoverRow=index=>web.executeJavaScript(`document.querySelectorAll('.collection-result tbody tr')[${index}].lastElementChild.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`);
+ const pinRow=index=>web.executeJavaScript(`document.querySelectorAll('.collection-image-button')[${index}].click()`);
+ await hoverRow(3);
+ await until("!!document.querySelector('.collection-popup-crop[data-view=detail][data-slot=legs] img')?.naturalWidth",'equipment panel preview');
+ await hoverRow(1);await hoverRow(0);
+ await until("!!document.querySelector('.collection-popup-crop[data-view=popup][data-slot=head] img')?.naturalWidth",'equipment preview');
+ await pinRow(0);await hoverRow(1);await delay(160);
+ assert.ok(await web.executeJavaScript("document.querySelector('.collection-image-button').getAttribute('aria-pressed')==='true' && document.querySelector('.collection-review-preview').innerText.includes('头部')"));
+ await web.executeJavaScript("document.querySelector('.collection-result').scrollIntoView({block:'start'})");await snapshot('review-pinned');
+ assert.ok(await web.executeJavaScript("(()=>{const cell=document.querySelector('.collection-result tbody th').getBoundingClientRect();return !!document.elementFromPoint(cell.right-8,cell.bottom-8)?.closest('.collection-image-button')})()"));
+ await pinRow(0);await hoverRow(1);
+ await until("document.querySelector('.collection-review-preview').innerText.includes('胸甲')",'unpinned preview follows row');
+ await hoverRow(4);
+ await until("document.querySelector('.collection-review-preview strong').textContent===document.querySelectorAll('.collection-result tbody tr')[4].closest('article').querySelector('h3').textContent+' · 头部'",'preview follows another character');
+ await hoverRow(0);
+ await until("document.querySelector('.collection-review-preview').innerText.includes('头部') && document.querySelector('.collection-popup-crop img')?.complete",'return to first row');
  assert.ok(await web.executeJavaScript("(()=>{const a=document.querySelector('.collection-result tbody tr').getBoundingClientRect(),b=document.querySelector('.collection-review-preview').getBoundingClientRect();return b.left>=a.right})()"));
  await web.executeJavaScript("document.querySelector('.collection-result').scrollIntoView({block:'start'})");await snapshot('review-preview-light');
+ const layout=()=>web.executeJavaScript("(()=>{const row=document.querySelector('.collection-result tbody tr'),preview=document.querySelector('.collection-review-preview');return [row.getBoundingClientRect().top,row.nextElementSibling.getBoundingClientRect().top,preview.getBoundingClientRect().top,preview.querySelector('strong').textContent,...Array.from(row.querySelectorAll('.collection-adopt-candidate'),b=>b.getBoundingClientRect().top)]})()");
+ await click('需要核对');await hoverRow(0);await delay(150);
+ await web.executeJavaScript("document.querySelector('.collection-result').scrollIntoView({block:'start'})");
+ const toggle=async(index,pressed)=>{
+  const originalLayout=await layout();
+  const button="document.querySelector('.collection-result tbody tr').querySelectorAll('.collection-adopt-candidate')["+index+"]";
+  assert.equal(originalLayout.length,6);assert.ok(originalLayout[3].includes('头部'));
+  await web.executeJavaScript(button+".click()");
+  await until(button+".getAttribute('aria-pressed')==='"+pressed+"'",'candidate toggle');
+  assert.deepEqual(await layout(),originalLayout);
+ };
+ await toggle(0,true);await toggle(1,true);await snapshot('adopted-review');
+ await click('全部结果');await click('需要核对');
+ assert.equal(await web.executeJavaScript("document.querySelectorAll('.collection-result').length"),0);
+ await click('全部结果');await hoverRow(0);await delay(150);
+ await web.executeJavaScript("document.querySelector('.collection-result').scrollIntoView({block:'start'})");
+ await toggle(1,false);await toggle(0,false);
  await click('查看完整截图');await until("!!document.querySelector('[aria-label=装备完整截图大图]')",'large screenshot');
  assert.ok(await web.executeJavaScript("document.querySelector('[aria-label=\"装备完整截图大图\"]').getBoundingClientRect().width>innerWidth*.9"));
  await click('原尺寸');await until("document.querySelector('.collection-image-dialog footer').textContent.includes('100%')",'original size');
@@ -178,7 +218,14 @@ module.exports=async({window,cacheRoot,ipcMain})=>{
  assert.equal(await web.executeJavaScript("document.querySelectorAll('.collection-result').length"),3);
  assert.equal(calls.filter(c=>c.command==='collectionArchiveReceipt').length,0);assert.ok(Object.keys(status.draft).length===3);
  await web.executeJavaScript("Storage.prototype.setItem=window.__originalArchiveSet;delete window.__originalArchiveSet");
- await click('确认写入所选角色（2）');await click('写入档案');await until("document.body.innerText.includes('已写入「')",'archive saved');
+ await click('结束核对并清理结果截图');
+ assert.ok(status.reviewReleasedAt);
+ assert.equal(calls.filter(c=>c.command==='collectionArchiveReceipt').length,0);
+ await web.executeJavaScript("document.querySelector('.collection-review-footer').scrollIntoView({block:'center'})");
+ await snapshot('review-footer');
+ assert.deepEqual(await web.executeJavaScript("[...document.querySelectorAll('.collection-archive-bar .collection-primary,.collection-review-footer .collection-primary')].map(b=>b.textContent)"),Array(2).fill('确认写入所选角色（2）'));
+ await web.executeJavaScript("document.querySelector('.collection-review-footer .collection-primary').click()");
+ await click('写入档案');await until("document.body.innerText.includes('已写入「')",'archive saved');
  const saved=await web.executeJavaScript(`(()=>{const index=JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/index'));return JSON.parse(localStorage.getItem('nikke-photos/profiles/v1/data/'+index.currentId)).characters[${JSON.stringify(fixtureCode)}]})()`);
  assert.deepEqual(saved.equipmentMeta[0],{tier:'T10',level:4});assert.equal(saved.equipmentMeta[1].level,0);
  assert.equal(saved.equipments[0][0].functionType,'StatAtk');assert.equal(saved.equipments[0][0].level,4);assert.equal(saved.equipments[0][2].value,9.7);assert.equal(saved.equipments[0][1],null);assert.equal(saved.skills.skill1,7);assert.equal(saved.combat,1234);

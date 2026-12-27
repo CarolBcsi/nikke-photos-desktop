@@ -43,7 +43,7 @@ module.exports = async function checkTools(window, cacheRoot) {
   assert.equal(initial.isolated, true);
   assert.equal(initial.bridge, 'undefined');
   assert.ok(initial.rows > 0);
-  assert.deepEqual(await web.executeJavaScript("Array.from(document.querySelectorAll('.tabs a'), a=>a.textContent)"), ['角色管理', '数据录入', '数据统计', '妮姬工具', '装备采集', '更多']);
+  assert.deepEqual(await web.executeJavaScript("Array.from(document.querySelectorAll('.tabs a'), a=>a.textContent)"), ['角色管理', '数据录入', '数据统计', '妮姬工具', '招募模拟', '装备采集', '更多']);
 
   async function chooseSelect(index, label) {
     await frame.executeJavaScript(`document.querySelectorAll('.table-controls .el-select')[${index}].querySelector('.el-select__wrapper').click()`);
@@ -76,7 +76,7 @@ module.exports = async function checkTools(window, cacheRoot) {
   const changed = await frame.executeJavaScript(`({level:document.querySelector('#levelDisplay').textContent,dust:document.querySelector('#chipMulValue').textContent,stored:localStorage.getItem('nikke-tools:core-dust:v1')})`);
   assert.notEqual(changed.level, initial.level);
   assert.ok(changed.stored);
-  assert.equal(await web.executeJavaScript('JSON.stringify({...localStorage})'), before);
+  await require('./check-tool-storage.cjs')(web, before, 'core-dust')
   await delay(500);
   fs.writeFileSync(path.join(cacheRoot, 'tools-smoke.png'), (await web.capturePage(undefined, {stayHidden:true,stayAwake:true})).toPNG());
 
@@ -84,6 +84,8 @@ module.exports = async function checkTools(window, cacheRoot) {
   await web.executeJavaScript("location.hash='/data'");
   await until(() => web.executeJavaScript("!!document.querySelector('main') && !document.querySelector('.nikke-tool-frame')"), 'data entry route');
   await web.executeJavaScript("location.hash='/tools'");
+  await until(() => web.executeJavaScript("!!document.querySelector('.tool-home [data-tool=core-dust]')"), 'calculator shortcut')
+  await web.executeJavaScript("document.querySelector('.tool-home [data-tool=core-dust]').click()")
   const restoredFrame = await until(async () => web.mainFrame.frames.find(f => f.url.startsWith('nikke://tools/core-dust/')), 'restored tool');
   await until(() => restoredFrame.executeJavaScript("!!document.querySelector('#chipMulValue')"), 'restored calculator');
   assert.equal(await restoredFrame.executeJavaScript("document.querySelector('#levelDisplay').textContent"), changed.level);

@@ -1,25 +1,26 @@
 import { useCnRosterRevision } from '../lib/useCnRosterRevision.js'
-import { useEffect, useMemo, useState } from 'react'
-import CharacterGrid from '../components/CharacterGrid.jsx'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import CharacterAvatar from '../components/CharacterAvatar.jsx'
+import RoleSummary, { recordState } from '../components/RoleSummary.jsx'
+import UiIcon from '../components/UiIcon.jsx'
 import CharacterSearchBox from '../components/CharacterSearchBox.jsx'
 import FilterBar from '../components/FilterBar.jsx'
-import { CHARACTERS, applyFilters, countActiveFilters } from '../lib/roster.js'
+import { displayName, labelFor, iconFor, assetUrl, CHARACTERS, applyFilters, countActiveFilters } from '../lib/roster.js'
 import { ZOOM_PRESETS, loadGridZoom, saveGridZoom } from '../lib/gridZoom.js'
-import { recordedCodes } from '../lib/profileStore.js'
-import { t } from '../lib/i18n.js'
+import { countRecords, loadFavoriteCodes, loadStore, saveFavoriteCodes } from '../lib/profileStore.js'
 
 const NO_SELECTION = {}
 const DEFAULT_TOGGLES = { cnPublished: false, collectible: false, overSpec: false }
 
-// 筛选状态按会话保存（sessionStorage）：点进角色再返回、刷新页面都能恢复
-const FILTER_STORAGE_KEY = 'nikke-photos:list-filters'
-
-const loadFilterState = () => {
+const loadListState = key => {
   try {
-    const raw = sessionStorage.getItem(FILTER_STORAGE_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) return null
     const parsed = JSON.parse(raw)
     return {
+      group: parsed.group,
+      code: parsed.code,
       search: typeof parsed.search === 'string' ? parsed.search : '',
       selected: parsed.selected && typeof parsed.selected === 'object' ? parsed.selected : NO_SELECTION,
       toggles: parsed.toggles && typeof parsed.toggles === 'object'
@@ -33,22 +34,29 @@ const loadFilterState = () => {
 
 export default function CharacterListPage() {
   const cnRevision = useCnRosterRevision()
-  const restored = useMemo(loadFilterState, [])
+  const store = useMemo(loadStore, [])
+  const recorded = useMemo(countRecords, [])
+  const listKey = 'nikke-photos:list-filters:' + store.profileId
+  const restored = useMemo(() => loadListState(listKey), [listKey])
+  const grid = useRef(null)
   const [search, setSearch] = useState(restored?.search ?? '')
   const [selected, setSelected] = useState(restored?.selected ?? NO_SELECTION)
   const [toggles, setToggles] = useState(restored?.toggles ?? DEFAULT_TOGGLES)
   const [zoom, setZoom] = useState(() => loadGridZoom())
-  // 已录入角色集合：挂载时读一次（导入入口在「存档管理」页，回到本页时会重新挂载）
-  const recorded = useMemo(() => new Set(recordedCodes()), [])
+  const [stars,setStars] = useState(() => loadFavoriteCodes(store.profileId))
+  const [group,setGroup]=useState(restored?.group ?? '全部角色')
+  const [code,setCode]=useState(restored?.code ?? '')
+  const navigate=useNavigate()
+  const state=c=>recordState(store.characters[c.nameCode])
 
-  // 筛选变化即写入会话存储（数据量很小，无需防抖）
   useEffect(() => {
-    try {
-      sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify({ search, selected, toggles }))
-    } catch {
-      // 隐私模式等场景下存储不可用，忽略即可
-    }
-  }, [search, selected, toggles])
+    localStorage.setItem(listKey, JSON.stringify({ search, selected, toggles, group, code }))
+  }, [listKey, search, selected, toggles, group, code])
+
+  const scrollKey = listKey + ':scroll'
+  useLayoutEffect(() => {
+    grid.current.scrollTop = Number(localStorage.getItem(scrollKey))
+  }, [scrollKey])
 
   // 缩放档位单独存一份，和「我的妮姬」页共用（见 lib/gridZoom.js）
   useEffect(() => { saveGridZoom(zoom) }, [zoom])
@@ -58,7 +66,15 @@ export default function CharacterListPage() {
     [search, selected, toggles, CHARACTERS, cnRevision],
   )
   const activeCount = countActiveFilters(selected, toggles)
-  const zoomPreset = ZOOM_PRESETS.find((item) => item.key === zoom) || ZOOM_PRESETS[1]
+  const visible=filtered.filter(c=>group==='全部角色'||(group==='收藏'?stars.has(c.nameCode):group==='已录入'?!!store.characters[c.nameCode]:state(c)===group))
+  const active=visible.find(c=>c.nameCode===code) || visible[0]
+  function toggleStar() {
+    const next=new Set(stars)
+    if(next.has(active.nameCode)) next.delete(active.nameCode)
+    else next.add(active.nameCode)
+    saveFavoriteCodes(store.profileId, next)
+    setStars(next)
+  }
 
   const toggleOption = (key, value) => {
     setSelected((prev) => {
@@ -77,57 +93,43 @@ export default function CharacterListPage() {
     setToggles(DEFAULT_TOGGLES)
   }
 
-  return (
-    <main className="page">
-      <div className="page-head">
-        <div>
-          <h1>{t('角色列表')}</h1>
-          <div className="desc">{t('点击角色进入角色详情：调整卡片并导出图片；数据录入见顶部「数据录入」页')}</div>
-        </div>
-        <div className="count">
-          {t('匹配')} <strong>{filtered.length}</strong> / {CHARACTERS.length} {t('名')}
-          {activeCount > 0 && ` · ${t('已筛选 {count} 项', { count: activeCount })}`}
-        </div>
+  return <main className="page roster-page">
+    <div className="page-head">
+      <div className="ui-row"><h1>角色管理</h1><small>{visible.length === CHARACTERS.length ? '共' : '筛选结果'} {visible.length} 名</small>
+        <small className="role-recorded" title="当前存档已录入的角色总数，包含待补全角色">已录入 <strong>{recorded}</strong> 名</small>
+        {['已完整','待补全','未录入'].map(s=><small className="role-count" key={s}><i className="ui-dot" data-state={s}/>{s} {CHARACTERS.filter(c=>state(c)===s).length}</small>)}
       </div>
-
-      <div className="toolbar">
-        <CharacterSearchBox value={search} onChange={setSearch} />
-
-        <FilterBar
-          selected={selected}
-          toggles={toggles}
-          activeCount={activeCount}
-          onToggleOption={toggleOption}
-          onToggleSwitch={toggleSwitch}
-          onClear={clearFilters}
-        />
-
-        <span className="spacer" />
-
-        <span className="archive-count">{t('已录入')} <strong>{recorded.size}</strong> {t('名')}</span>
-
-        <div className="zoom" role="group" aria-label={t('列表缩放')}>
-          {ZOOM_PRESETS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={item.key === zoom ? 'active' : ''}
-              onClick={() => setZoom(item.key)}
-            >
-              {t(item.label)}
+      <div className="ui-row"><CharacterSearchBox value={search} onChange={setSearch}/><Link className="btn" to="/my-nikke"><UiIcon name="people"/>我的妮姬</Link></div>
+    </div>
+    <div className="roster-layout">
+      <section className="role-browser">
+        <div className="sheet role-filters">
+          <div className="ui-row">
+            <div className="role-tabs">{['全部角色','已录入','待补全','未录入','收藏'].map(g=><button key={g} aria-pressed={group===g} onClick={()=>setGroup(g)}>{g==='收藏'&&<UiIcon name="star"/>}{g}</button>)}</div>
+            <div className="zoom">{ZOOM_PRESETS.map(z=><button key={z.key} className={zoom===z.key?'active':''} onClick={()=>setZoom(z.key)}>{z.label}</button>)}</div>
+          </div>
+          <div className="toolbar"><FilterBar selected={selected} toggles={toggles} activeCount={activeCount} onToggleOption={toggleOption} onToggleSwitch={toggleSwitch} onClear={clearFilters}/>
+          </div>
+        </div>
+        <div className="role-grid" data-size={zoom} ref={grid}
+          onScroll={event => localStorage.setItem(scrollKey, event.currentTarget.scrollTop)}>
+          {visible.map(c=>{
+            const id=c.nameCode, element=iconFor('element',c.element)
+            return <button key={id} className="role-tile sheet" aria-pressed={c===active} title={displayName(c)+' · '+state(c)+' · 双击查看详情'}
+              onClick={()=>setCode(id)} onDoubleClick={()=>navigate('/character/'+encodeURIComponent(id))}>
+              <span className="role-photo" data-element={c.element}><CharacterAvatar path={c.avatar} alt={displayName(c)}/>
+                <b title={labelFor('use_burst_skill',c.use_burst_skill)}>{{Step1:'Ⅰ',Step2:'Ⅱ',Step3:'Ⅲ',AllStep:'∞'}[c.use_burst_skill]||'–'}</b>
+                {c.isCustom && <span className="custom-local-badge">自定义</span>}
+                {stars.has(id)&&<UiIcon name="star"/>}
+                {element&&<img className="role-element" src={assetUrl(element)} alt={labelFor('element',c.element)}/>}
+              </span>
+              <span className="role-caption"><strong>{displayName(c)}</strong><i className="ui-dot" data-state={state(c)} title={state(c)}/></span>
             </button>
-          ))}
+          })}
+          {!visible.length&&<div className="empty"><p>{group==='收藏'?'暂无匹配的收藏角色':'没有匹配的角色'}</p><button className="btn" onClick={()=>{clearFilters();setSearch('');setGroup('全部角色')}}>查看全部角色</button></div>}
         </div>
-      </div>
-
-      {filtered.length > 0 ? (
-        <CharacterGrid characters={filtered} tileSize={zoomPreset.size} recordedCodes={recorded} />
-      ) : (
-        <div className="empty">
-          <div className="t">{t('没有匹配的角色')}</div>
-          <div>{t('换个关键词，或调整筛选条件')}</div>
-        </div>
-      )}
-    </main>
-  )
+      </section>
+      {active&&<RoleSummary key={active.nameCode} character={active} record={store.characters[active.nameCode]} level={store.synchroLevel} favorite={stars.has(active.nameCode)} toggle={toggleStar} favoritesOnly={group==='收藏'}/>}
+    </div>
+  </main>
 }

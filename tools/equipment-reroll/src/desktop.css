@@ -140,7 +140,7 @@ html #character-equipment-mode { grid-template-columns: repeat(2, minmax(0, 1fr)
 #calculator-panel #character-equipment-mode { grid-template-columns:repeat(2,minmax(0,1fr)); }
 /* Header and body share a continuous card-aligned workspace without a left gutter. */
 #calculator-panel { padding-left:0; }
-#calculator-panel .topbar { width:min(1440px,calc(100% - 48px)); margin:20px auto 0; border:1px solid var(--line); border-radius:12px; }
+#calculator-panel .topbar { width:min(1440px,calc(100% - 48px)); margin:20px auto 0; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
 #calculator-panel .calculator-toolbar { width:auto; margin:0; padding:20px 22px; gap:20px; }
 #calculator-panel .brand { flex:0 1 auto; min-width:180px; }
 #calculator-panel .desktop-import-summary { display:flex; align-items:center; gap:12px; flex:1 1 280px; min-width:0; }

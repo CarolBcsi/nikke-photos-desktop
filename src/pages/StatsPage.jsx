@@ -8,7 +8,10 @@ import CardPreviewDialog from '../components/CardPreviewDialog.jsx'
 import EditTableDialog from '../components/EditTableDialog.jsx'
 import IncompleteEquipmentNotice from '../components/IncompleteEquipmentNotice.jsx'
 import ShareCodeDialog from '../components/ShareCodeDialog.jsx'
-import { CHARACTERS, displayName, findCharacter } from '../lib/roster.js'
+import GrowthCells, { gearScore } from '../components/GrowthCells.jsx'
+import StatsDisplay, { growthColumns, loadHiddenColumns } from '../components/StatsDisplay.jsx'
+import CharacterCard from '../components/card/CharacterCard.jsx'
+import { assetUrl, CHARACTERS, displayName, findCharacter } from '../lib/roster.js'
 import { useProfileData } from '../lib/useProfileData.js'
 import { encodeTableShareCode } from '../lib/shareCode.js'
 import { loadStatsCredit, saveStatsCredit } from '../lib/statsCredit.js'
@@ -18,6 +21,7 @@ import {
   buildCharacterStats,
   cellToneOf,
   elementColorOf,
+  elementRankOf,
   isFullyRecorded,
 } from '../lib/statsModel.js'
 import { t } from '../lib/i18n.js'
@@ -29,22 +33,46 @@ const stamp = () => {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`
 }
 
+const columns = [
+  { key: 'combat', label: '战斗力' }, ...growthColumns,
+  ...STATS_COLUMNS, { key: 'tier', label: '总阶数' },
+]
+const skills = record => ['skill1', 'skill2', 'burst'].map(key => record.skills?.[key] ?? 0)
+function score({ character, record, stats }, key) {
+  const { limitBreak, favoriteItem } = record
+  switch (key) {
+    case 'combat': return record.combat ?? -1
+    case 'affection': return record.affection ?? -1
+    case 'gear': return gearScore(record)
+    case 'element': return elementRankOf(character.element)
+    case 'stars': return (limitBreak?.grade ?? -1) + (limitBreak?.core ?? 0)
+    case 'fav': return ['R', 'SR', 'SSR'].indexOf(favoriteItem?.rarity) * 100 + (favoriteItem?.level ?? 0)
+    case 'skills': return skills(record).reduce((a, b) => a + b, 0)
+    case 'tier': return stats.tierScore
+    default: return stats.byFunction[key]?.value ?? -1
+  }
+}
+
 /** 统计表本体（导出目标；预览弹窗内复用，不接拖拽） */
-function StatsSheet({ rows, sheetRef, drag, credit = '' }) {
+function StatsSheet({ rows, sheetRef, drag, credit = '', sort, onSort, hidden, onInspect }) {
   return (
-    <div className="st-sheet" ref={sheetRef}>
+    <div className="st-sheet plus-sheet" ref={sheetRef}>
       <table className="st-table">
         <thead>
           <tr>
             <th className="st-corner" aria-label={t('署名')}>
-              {credit ? <span className="st-credit">{credit}</span> : null}
+              <span className="st-credit">{credit || '妮姬'}</span>
             </th>
-            {STATS_COLUMNS.map((column) => <th key={column.key}>{t(column.label)}</th>)}
-            <th>{t('阶数')}</th>
+            {columns.filter(column => !hidden.includes(column.key)).map(({ key, label }) => (
+              <th key={key} className={`st-col-${key}`} aria-sort={sort?.key === key ? (sort.asc ? 'ascending' : 'descending') : undefined}>
+                {onSort ? <button type="button" onClick={() => onSort({ key, asc: sort.key === key && !sort.asc })}
+                  title={(key === 'gear' ? '按装备阶级合计，' : '') + (sort.key === key && !sort.asc ? '点击升序排列' : '点击降序排列')}>{t(label)}</button> : t(label)}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ character, stats }, index) => {
+          {rows.map(({ character, record, stats }, index) => {
             const draggable = Boolean(drag)
             return (
               <tr
@@ -72,8 +100,13 @@ function StatsSheet({ rows, sheetRef, drag, credit = '' }) {
                 onDragEnd={draggable ? () => drag.onEnd() : undefined}
               >
                 <td className="st-name" style={{ color: elementColorOf(character.element) || undefined }}>
-                  {displayName(character)}
+                  <button type="button" className="st-inspect" disabled={!onInspect} onClick={() => onInspect(character)}>
+                    {character.avatar && <img src={assetUrl(character.avatar)} alt="" draggable={false} />}
+                    {displayName(character)}
+                  </button>
                 </td>
+                <td className="st-cell st-combat" title="档案中已录入的战斗力">{record.combat?.toLocaleString('zh-CN') ?? '—'}</td>
+                <GrowthCells character={character} record={record} hidden={hidden} onInspect={onInspect} />
                 {STATS_COLUMNS.map((column) => {
                   const cell = stats.byFunction[column.key]
                   if (!cell) return <td key={column.key} className="st-cell" />
@@ -83,7 +116,7 @@ function StatsSheet({ rows, sheetRef, drag, credit = '' }) {
                     </td>
                   )
                 })}
-                <td className="st-tier">{stats.tierScore}</td>
+                <td className="st-tier">{Object.keys(stats.byFunction).length ? stats.tierScore.toFixed(1) : '—'}</td>
               </tr>
             )
           })}
@@ -96,7 +129,9 @@ function StatsSheet({ rows, sheetRef, drag, credit = '' }) {
 export default function StatsPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { characters: records } = useProfileData()
+  const { characters: records, synchroLevel, research } = useProfileData()
+  const [hidden, setHidden] = useState(loadHiddenColumns)
+  const [inspected, setInspected] = useState(null)
   // 名单存到会话里：BOT 分享页的「表格设置」要读同一份顺序，不能只活在组件状态里
   const [selectedCodes, setSelectedCodes] = useState(() => loadStatsSelection())
   // 署名：全局一份（本机浏览器），与存档、会话无关
@@ -137,8 +172,22 @@ export default function StatsPage() {
       .filter((row) => row.character && CHARACTERS.includes(row.character)),
     [selectedCodes, CHARACTERS, records],
   )
-  const rows = useMemo(() => selectedEntries.filter(({ record }) => isFullyRecorded(record))
-    .map(({ character, record }) => ({ character, stats: buildCharacterStats(record) })), [selectedEntries])
+  const [all, setAll] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [sort, setSort] = useState({ key: '', asc: false })
+  const rows = useMemo(() => {
+    const entries = all
+      ? CHARACTERS.filter(c => records[c.nameCode]).map(character => ({ character, record: records[character.nameCode] }))
+      : selectedEntries.filter(({ record }) => isFullyRecorded(record))
+    const visible = entries.filter(({ record }) => {
+      if (filter === 'stars') return record.limitBreak?.grade >= 3
+      if (filter === 'fav') return Boolean(record.favoriteItem?.rarity)
+      if (filter === 'skills') return skills(record).every(level => level === 10)
+      return true
+    }).map(row => ({ ...row, stats: buildCharacterStats(row.record) }))
+    if (sort.key) visible.sort((a, b) => (score(a, sort.key) - score(b, sort.key)) * (sort.asc ? 1 : -1))
+    return visible
+  }, [all, filter, sort, selectedEntries, records])
   const suspended = useMemo(() => selectedEntries.filter(({ record }) => !isFullyRecorded(record))
     .map(({ character }) => character), [selectedEntries])
 
@@ -153,8 +202,16 @@ export default function StatsPage() {
     else navigate('/bot-share')
   }
 
-  const sortByElement = () => setSelectedCodes((prev) => sortCodesByElement(prev))
+  const sortByElement = () => {
+    if (all) {
+      setSort({ key: 'element', asc: true })
+      return
+    }
+    setSort({ key: '', asc: false })
+    setSelectedCodes(sortCodesByElement)
+  }
   const sortByTier = () => {
+    setSort({ key: '', asc: false })
     const ranked = [...rows].sort((a, b) => b.stats.tierScore - a.stats.tierScore)
     const visible = new Set(rows.map(row => row.character.nameCode))
     // 仅重排参与统计的角色，未录齐的角色保留原位置。
@@ -163,7 +220,7 @@ export default function StatsPage() {
   }
 
   // 表格配置码（NKP2 类型 1）：只带角色号与行序，练度数据由 BOT 从对方自己的存档里取
-  const shareableCodes = rows.filter(({ character }) => !character.isCustom).map(({ character }) => character.nameCode)
+  const shareableCodes = rows.filter(({ character, record }) => !character.isCustom && isFullyRecorded(record)).map(({ character }) => character.nameCode)
   const { tableCode, tableCodeError } = useMemo(() => {
     if (shareableCodes.length === 0) return { tableCode: '', tableCodeError: rows.length ? t('自定义妮姬仅本机使用，不参与分享') : '' }
     try {
@@ -212,8 +269,9 @@ export default function StatsPage() {
     setMessage('')
     try {
       if (document.fonts?.ready) await document.fonts.ready
+      await Promise.all(Array.from(node.querySelectorAll('img'), img => img.decode()))
       const blob = await toBlob(node, {
-        pixelRatio: 3,
+        pixelRatio: Math.min(3, 15000 / node.scrollHeight, Math.sqrt(32000000 / (node.scrollHeight * node.scrollWidth))),
         backgroundColor: '#ffffff',
         style: { margin: '0' },
       })
@@ -245,17 +303,17 @@ export default function StatsPage() {
 
       <div className="page-head">
         <div>
-          <h1>{t('词条统计')}</h1>
-          <div className="desc">{t('可拖拽行排序、按属性或总阶数排列，导出高清图片或给 BOT 的表格码')}</div>
+          <h1>养成与词条统计</h1>
+          <div className="desc">{t('点击头像或装备查看详情，点击表头排序，拖动行调整自选顺序')}</div>
         </div>
-        <button type="button" className="btn stats-edit-btn" onClick={() => setEditOpen(true)}>
+        <button type="button" className="btn stats-edit-btn" onClick={() => { setAll(false); setEditOpen(true) }}>
           {t('编辑表格角色')}
         </button>
         <div className="head-actions">
           <button type="button" className="btn" onClick={sortByElement} disabled={rows.length < 2}>{t('按属性排列')}</button>
-          <button type="button" className="btn" onClick={sortByTier} disabled={rows.length < 2}>{t('按总阶数降序')}</button>
+          <button type="button" className="btn" onClick={all ? () => setSort({ key: 'tier', asc: false }) : sortByTier} disabled={rows.length < 2}>{t('按总阶数降序')}</button>
           <button type="button" className="btn" onClick={() => setPreviewOpen(true)} disabled={rows.length === 0}>{t('放大预览')}</button>
-          <button type="button" className="btn" onClick={() => setTableCodeOpen(true)} disabled={rows.length === 0}>{t('导出表格码')}</button>
+          <button type="button" className="btn" onClick={() => setTableCodeOpen(true)} disabled={!shareableCodes.length} title="仅导出装备完整的内置角色">{t('导出表格码')}</button>
           <button type="button" className="btn btn-primary" onClick={handleExport} disabled={exporting || rows.length === 0}>
             {exporting ? t('导出中…') : t('导出图片')}
           </button>
@@ -263,16 +321,37 @@ export default function StatsPage() {
       </div>
 
       <section className="stats-main">
+        <div className="stats-filters">
+          <button type="button" className="btn" onClick={() => setAll(!all)}>{all ? '切回自选表格' : '查看全部已录入'}</button>
+          <select className="inp" aria-label="排序方式" value={sort.key} onChange={event => setSort({ key: event.target.value, asc: false })}>
+            <option value="">原始顺序</option>
+            {sort.key === 'element' && <option value="element">按属性排列</option>}
+            {columns.filter(column => !hidden.includes(column.key)).map(({ key, label }) => <option key={key} value={key}>{key === 'skills' ? '技能总等级' : key === 'gear' ? '装备阶级合计' : label}{key === sort.key && sort.asc ? '升序' : '降序'}</option>)}
+          </select>
+          <select className="inp" aria-label="养成筛选" value={filter} onChange={event => setFilter(event.target.value)}>
+            <option value="">全部练度</option><option value="stars">三星及以上</option>
+            <option value="fav">已装备收藏品</option><option value="skills">三技能满级</option>
+          </select>
+          <StatsDisplay hidden={hidden} onError={setMessage} onChange={next => {
+            setHidden(next)
+            if (next.includes(sort.key)) setSort({ key: '', asc: false })
+          }} />
+          {all && <span>按已有词条汇总，装备未录齐的角色不参与表格码导出。</span>}
+        </div>
         <div className="stats-head">
-          <span>
-            {t('已选')} <strong>{selectedEntries.length}</strong> {t('名 · 本次统计')} <strong>{rows.length}</strong> {t('名 · 可选')} <strong>{candidates.length}</strong> {t('名（四件装备均已录入）')}
-          </span>
-          {selectedCodes.length > 0 ? (
+          <div className="stats-overview">
+            <div>装备完整<strong>{candidates.length}</strong></div>
+            <div>已选角色<strong>{selectedEntries.length}</strong></div>
+            <div>本次统计<strong>{rows.length}</strong></div>
+            <div>已选待补齐<strong>{suspended.length}</strong></div>
+            <div>本次总阶数<strong>{rows.reduce((total, row) => total + row.stats.tierScore, 0)}</strong></div>
+          </div>
+          {!all && selectedCodes.length > 0 ? (
             <button type="button" className="btn btn-sm" onClick={() => setSelectedCodes([])}>{t('清空')}</button>
           ) : null}
         </div>
 
-        {suspended.length > 0 ? (
+        {!all && suspended.length > 0 ? (
           <div className="stats-paused" role="status">
             <p>{t('以下角色装备未录齐，已保留选择和顺序，暂不参与统计及导出；补齐后自动恢复。')}</p>
             <ul>{suspended.map((character) => (
@@ -286,7 +365,12 @@ export default function StatsPage() {
         ) : null}
 
         {rows.length > 0 ? (
-          <StatsSheet rows={rows} sheetRef={sheetRef} drag={drag} credit={credit} />
+          <div className="st-scroll">
+            <StatsSheet rows={rows} hidden={hidden} onInspect={setInspected} sheetRef={sheetRef}
+              drag={all || sort.key ? null : drag} credit={credit} sort={sort} onSort={setSort} />
+          </div>
+        ) : filter || all ? (
+          <div className="empty">{filter ? '当前筛选条件下没有角色' : '尚无录入记录'}</div>
         ) : (
           <div className="empty">
             <div className="t">{suspended.length ? t('已选角色暂不符合统计条件') : t('暂无角色')}</div>
@@ -299,8 +383,13 @@ export default function StatsPage() {
       </section>
 
       <CardPreviewDialog open={previewOpen} onClose={() => setPreviewOpen(false)} autoSize>
-        <StatsSheet rows={rows} credit={credit} />
+        <StatsSheet rows={rows} hidden={hidden} credit={credit} />
       </CardPreviewDialog>
+
+      {inspected && <CardPreviewDialog open onClose={() => setInspected(null)}>
+        <CharacterCard character={inspected} profile={records[inspected.nameCode]} research={research}
+          synchroLevel={records[inspected.nameCode]?.unsyncedLevel ?? synchroLevel} artwork={inspected.artworks?.[0]} />
+      </CardPreviewDialog>}
 
       {editOpen ? (
         <EditTableDialog
@@ -325,7 +414,7 @@ export default function StatsPage() {
         unit={t('行')}
         error={tableCodeError}
         title={t('表格配置码')}
-        hint={t('发给 BOT：/妮姬导入 <表格码>，之后 /妮姬练度统计 就按这份名单和顺序出表。') + (shareableCodes.length < rows.length ? t('自定义妮姬仅本机使用，不包含在分享码内。') : '') + (suspended.length ? t('装备未录齐的已选角色暂不包含在分享码内。') : '')}
+        hint={t('发给 BOT：/妮姬导入 <表格码>，之后 /妮姬练度统计 就按这份名单和顺序出表。') + (shareableCodes.length < rows.length ? t('自定义及装备未录齐的角色不包含在分享码内。') : '') + (suspended.length ? t('装备未录齐的已选角色暂不包含在分享码内。') : '')}
       />
     </main>
   )

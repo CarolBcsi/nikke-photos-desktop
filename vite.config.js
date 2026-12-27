@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: './',
   build: { rolldownOptions: { input: ['index.html', 'reroll-review.html'] } },
-  cacheDir: process.env.NIKKE_VITE_CACHE || '../codex temp/nikke-desktop/vite',
+  cacheDir: './.cache/vite',
   plugins: [react()],
   server: {
     port: 5173,

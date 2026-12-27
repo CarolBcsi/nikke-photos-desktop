@@ -374,7 +374,7 @@ export default function ProfilesPage() {
             </div>
             <div className="dlg-body">
               <p className="dlg-text">
-                {t('确定删除存档「{name}」？该存档已录入的 {count} 名角色数据会一并删除，且无法恢复。', { name: confirmDelete.name, count: confirmDelete.recorded })}
+                {t('确定删除存档「{name}」？该存档已录入的 {count} 名角色数据及独立库存会一并删除，且无法恢复。', { name: confirmDelete.name, count: confirmDelete.recorded })}
               </p>
             </div>
             <div className="dlg-foot">

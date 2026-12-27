@@ -41,9 +41,23 @@ function createCollection({project,cacheRoot,screenshots,shortcuts,launch=execut
   const value=inactiveRun(runId),entry=value.draft[nameCode];
   if(!entry||entry.status==='skipped'||!SLOTS.includes(slot)||![1,2,3].includes(position)||!entry.equipment[slot]||!row)throw Error('无效词条位置');
   const {AFFIX_TIER_VALUES,FUNCTION_LABELS}=await import(pathToFileURL(path.join(project,'src/data/affixTiers.js')).href);let next;
-  if(row.status==='empty'||row.status==='unreadable')next=emptyRows(row.status==='empty'?'manual':'unreadable')[position-1];
+  const current=entry.equipment[slot].rows.find(r=>r.position===position);
+  const adopting=row.status==='adopt';
+  if(adopting){
+   if(!current.suggested)throw Error('该词条已不是待核对候选');
+   row={status:'ok',functionType:current.functionType||Object.keys(FUNCTION_LABELS).find(k=>FUNCTION_LABELS[k]===current.name),value:current.value};
+  }
+  if(row.status==='undoAdopt'){
+   if(!current.adoptedFrom)throw Error('该词条没有可撤销的采用记录');
+   next=current.adoptedFrom;
+  }
+  else if(row.status==='empty'||row.status==='unreadable')next=emptyRows(row.status==='empty'?'manual':'unreadable')[position-1];
   else{const levels=AFFIX_TIER_VALUES[row.functionType],tier=levels?.findIndex(v=>typeof row.value==='number'&&Math.abs(v-row.value)<1e-6);if(row.status!=='ok'||tier===undefined||tier<0)throw Error('请选择词条和有效档位数值');next={position,status:'ok',empty:false,functionType:row.functionType,name:FUNCTION_LABELS[row.functionType],value:levels[tier],tier:tier+1,needsConfirm:false};}
-  inactiveRun(runId);entry.equipment[slot].rows=entry.equipment[slot].rows.map(r=>r.position===position?{...next,manual:true,editedAt:Date.now()}:r);
+  if(row.status!=='undoAdopt'){
+   next.manual=true;next.editedAt=Date.now();
+   if(adopting)next.adoptedFrom=current;
+  }
+  inactiveRun(runId);entry.equipment[slot].rows=entry.equipment[slot].rows.map(r=>r.position===position?next:r);
   atomic(path.join(value.folder,'draft.json'),value.draft);atomic(path.join(value.folder,'status.json'),value);return status();
  }
  function reviewDone({runId}){const value=inactiveRun(runId);screenshots.releaseReview(value.reviewImageIds||[]);if(value.screenshotTaskId)screenshots.endTask(value.screenshotTaskId,{failed:value.stage!=='completed',resumeProtected:false});value.reviewReleasedAt=Date.now();atomic(path.join(value.folder,'status.json'),value);return status();}

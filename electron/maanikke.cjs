@@ -67,7 +67,7 @@ function createService({project,cacheRoot,screenshotStore=null,reroll=false}){
    const id=++seq;
    const timer=setTimeout(()=>{record(command+' timeout');void terminate();},command==='inputTest'?45000:60000);
    pending={id,command,resolve,reject,timer};
-   const payload=command==='collectionWindow'?{hwnd:args.hwnd,pid:args.pid}:command==='connect'?{hwnd:args.hwnd}:command==='researchOcr'?{png:args.png}:command==='rerollSample'?{refresh:!!args.refresh}:{};
+   const payload=command==='collectionWindow'?{hwnd:args.hwnd,pid:args.pid}:command==='connect'?{hwnd:args.hwnd}:command==='researchOcr'?{png:args.png}:command==='rerollSample'?{refresh:!!args.refresh,presenceOnly:!!args.presenceOnly}:{};
    child.stdin.write(JSON.stringify({id,command,args:payload})+'\n');
   });
  }

@@ -61,6 +61,10 @@ export default function AboutPage() {
         <p>大月卡箱 30/10/10 小时由用户确认；三选一箱 3/1/1 小时参考 NIKKE Synergy 的公开箱子定义。核对日期：2026-11-15。未复制这些网站的页面或计算代码。</p>
         <Source>https://www.prydwen.gg/nikke/guides/level-requirements<br/>https://nikkeoutpost.netlify.app/outpost.json<br/>https://nikke-synergy.com/outpost_en</Source>
       </article>
+      <article className="about-item"><h3>养成统计与公开主页导入</h3>
+        <p>基于社区贡献的 NIKKE Photos Plus 1.3.0（GPL-3.0-only）移植。公开主页查询由第三方 nikke-api 提供，仅在用户主动查询时发送公开 ID。</p>
+        <Source>https://github.com/leegunwoooo/nikke-api<br/>https://nikke-api.pages.dev</Source>
+      </article>
       <article className="about-item"><h3>主线剧情与简体转换</h3>
         <p>主线目录与正文来自 BlaBlaLink 的公开剧情资源，剧情版权归原权利人。软件按用户选择下载到本机供阅读，正文简体展示使用 OpenCC JS 1.4.2。</p>
         <Source>https://www.blablalink.com/shiftyspad/scene-list<br/>https://github.com/nk2028/opencc-js</Source>
